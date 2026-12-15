@@ -99,7 +99,7 @@ public class Welcome {
                         new EmptySequenceNavigable(), null, new SequenceParams()
                 );
 
-                sequencePanel.getModel().readFromFile(file);
+                if (!sequencePanel.loadDiagram(file)) return;
                 ToolWindow toolWindow = ToolWindowManager.getInstance(e.getProject()).getToolWindow(SequenceService.PLUGIN_NAME);
                 ContentManager contentManager = toolWindow.getContentManager();
                 final Content content = contentManager.getFactory().createContent(sequencePanel, _titleName, false);

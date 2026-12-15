@@ -41,13 +41,12 @@ public class ColorMapEntry {
     private Predicate<String> matcher;
 
     public boolean matches(String fullName) {
-        if(matcher==null) {
-            // simply pattern to actual regex
-            String regex = getRegex().replace(".", "\\.").replace("*", ".*");
-            matcher = Pattern.compile(regex).asMatchPredicate();
-        }
-        if(fullName==null) {
-            return false;
+        if (fullName == null || regex == null || regex.isBlank() || color == null) return false;
+        if (matcher == null) {
+            // Class/package glob: '*' is the only metacharacter (including for nested $ names).
+            String pattern = java.util.Arrays.stream(regex.split("\\*+", -1))
+                    .map(Pattern::quote).collect(java.util.stream.Collectors.joining(".*"));
+            matcher = Pattern.compile(pattern).asMatchPredicate();
         }
         return matcher.test(fullName);
     }

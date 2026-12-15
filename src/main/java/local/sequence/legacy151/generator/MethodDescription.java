@@ -42,6 +42,14 @@ public class MethodDescription {
         return buffer.toString();
     }
 
+    public boolean isComplete() {
+        return _classDescription != null && _classDescription.isComplete()
+                && _methodName != null && !_methodName.isBlank()
+                && _argTypes != null && _argNames != null && _argNames.size() == _argTypes.size()
+                && !_argTypes.contains(null) && !_argNames.contains(null)
+                && _attributes != null && !_attributes.contains(null);
+    }
+
     public String toJson() {
         return JSON.toJson(this);
     }

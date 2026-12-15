@@ -15,9 +15,7 @@ public class SingleClassFilter implements MethodFilter {
         if(_className.equals(Constants.ANONYMOUS_CLASS_NAME) &&
               psiMethod.getContainingClass().getQualifiedName() == null)
             return false;
-        if(psiMethod.getContainingClass().getQualifiedName() == null)
-            return true;
-        if(_className.equals(psiMethod.getContainingClass().getQualifiedName()))
+        if(_className.equals(local.sequence.legacy151.generator.ClassDescription.identity(psiMethod.getContainingClass())))
             return false;
         return true;
     }

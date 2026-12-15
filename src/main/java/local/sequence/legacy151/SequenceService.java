@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  * Created by van on 2020/2/23.
  */
 public interface SequenceService {
-    String PLUGIN_NAME = "SequenceDiagram Legacy 1.5.2";
+    String PLUGIN_NAME = "SequenceDiagram Legacy 1.5.3";
 
     static SequenceService getInstance(@NotNull Project project) {
         return project.getService(SequenceService.class);

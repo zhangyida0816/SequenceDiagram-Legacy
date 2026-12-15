@@ -29,6 +29,6 @@ public class SingleMethodFilter implements MethodFilter {
     private boolean isSameClass(PsiClass containingClass) {
         return _className.equals(Constants.ANONYMOUS_CLASS_NAME) &&
               containingClass.getQualifiedName() == null ||
-              _className.equals(containingClass.getQualifiedName());
+              _className.equals(local.sequence.legacy151.generator.ClassDescription.identity(containingClass));
     }
 }

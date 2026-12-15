@@ -24,9 +24,8 @@ public class Diagram {
         Parser p = new Parser();
         try {
             p.parse(queryString);
-        } catch(IOException ioe) {
-            LOGGER.error("IOException", ioe);
-            return;
+        } catch (IOException | com.google.gson.JsonParseException error) {
+            throw new IllegalArgumentException("Invalid or incomplete SDT diagram", error);
         }
 
         List<ObjectInfo> theObjects = p.getObjects();

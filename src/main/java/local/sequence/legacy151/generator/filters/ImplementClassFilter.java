@@ -8,8 +8,13 @@ import com.intellij.psi.PsiMethod;
  * Created by van on 18/10/2016.
  */
 public class ImplementClassFilter extends SingleClassFilter {
+    private final String className;
+
+    public String className() { return className; }
+
     public ImplementClassFilter(String className) {
         super(className);
+        this.className = className;
     }
 
     @Override

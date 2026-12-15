@@ -3,6 +3,7 @@ package local.sequence.legacy151.generator;
 import local.sequence.legacy151.generator.filters.*;
 
 public final class AnalysisStats {
+    int referencesUnresolved;
     int nodes, cycles, limit, unresolved, interfaces, resolved, ambiguous, noMatch;
     private int accessors, external, constructors, privateMethods, excluded;
 
@@ -17,6 +18,7 @@ public final class AnalysisStats {
     public String summary(int depth) {
         return "Depth limit " + depth + "   |   Nodes " + nodes + "   |   At limit " + limit
                 + "   |   Cycles " + cycles + "   |   Unresolved calls " + unresolved
+                + (referencesUnresolved == 0 ? "" : " (method references: " + referencesUnresolved + ")")
                 + "   |   Interfaces/abstract: " + resolved + "/" + interfaces
                 + " matched, " + ambiguous + " ambiguous, " + noMatch + " unmatched";
     }

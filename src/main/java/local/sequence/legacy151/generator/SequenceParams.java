@@ -26,7 +26,10 @@ public class SequenceParams {
     private final CompositeMethodFilter _methodFilter = new CompositeMethodFilter();
     private final InterfaceImplFilter _implFilter = new InterfaceImplFilter();
 
-    public SequenceParams() {
+    public SequenceParams() { this(true); }
+
+    private SequenceParams(boolean readDefaults) {
+        if (!readDefaults) return;
         List<ExcludeEntry> excludeList = SequenceSettingsState.getInstance().getExcludeList();
         for (ExcludeEntry excludeEntry : excludeList) {
             if (!excludeEntry.isEnabled())
@@ -60,6 +63,17 @@ public class SequenceParams {
         params._methodFilter.addFilter(new NoPrivateMethodsFilter(state.noPrivateMethods));
         params._methodFilter.addFilter(new NoConstructorsFilter(state.noConstructors));
         return params;
+    }
+
+    public SequenceParams copy() {
+        SequenceParams result = new SequenceParams(false);
+        result._maxDepth = _maxDepth;
+        result._allowRecursion = _allowRecursion;
+        result.smartInterface = smartInterface;
+        result._methodFilter.copyFrom(_methodFilter);
+        result._implFilter.copyFrom(_implFilter);
+        result.localExclusions.addAll(localExclusions);
+        return result;
     }
 
     public SequenceParams refreshed() {

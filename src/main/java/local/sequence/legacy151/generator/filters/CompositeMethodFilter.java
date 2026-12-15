@@ -9,6 +9,8 @@ import java.util.List;
 public class CompositeMethodFilter implements MethodFilter {
     private List<MethodFilter> _filters = new ArrayList<>();
 
+    public void copyFrom(CompositeMethodFilter other) { _filters.addAll(other._filters); }
+
     public void addFilter(MethodFilter filter) {
         _filters.add(filter);
     }

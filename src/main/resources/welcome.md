@@ -1,6 +1,6 @@
-# SequenceDiagram Legacy 1.5.2
+# SequenceDiagram Legacy 1.5.3
 
-Unofficial 2024.2.1 port. Choose Settings in this window to change call depth, then run Tools > SequenceDiagram Legacy 1.5.2 again (Ctrl+Alt+Shift+Q).
+Unofficial 2024.2.1 port. Choose Settings in this window to change call depth, then run Tools > SequenceDiagram Legacy 1.5.3 again (Ctrl+Alt+Shift+Q).
 
 - Kotlin support(experimental)
     - Support generate topLevel function

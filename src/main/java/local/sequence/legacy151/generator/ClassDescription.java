@@ -14,6 +14,17 @@ public class ClassDescription {
         _attributes = attributes;
     }
 
+    public static String identity(com.intellij.psi.PsiClass clazz) {
+        if (clazz.getQualifiedName() != null) return clazz.getQualifiedName();
+        com.intellij.psi.PsiClass owner = com.intellij.psi.util.PsiTreeUtil.getParentOfType(clazz, com.intellij.psi.PsiClass.class);
+        String prefix = owner == null ? clazz.getContainingFile().getName() : identity(owner);
+        return prefix + "." + Objects.toString(clazz.getName(), Constants.ANONYMOUS_CLASS_NAME) + "_" + clazz.getTextOffset();
+    }
+
+    boolean isComplete() {
+        return _className != null && !_className.isBlank() && _attributes != null && !_attributes.contains(null);
+    }
+
     public String getClassShortName() {
         return _className.substring(_className.lastIndexOf('.') + 1);
     }

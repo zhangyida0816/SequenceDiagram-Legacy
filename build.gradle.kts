@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "local.sequence.legacy151"
-version = "1.5.2"
+version = "1.5.3"
 java { toolchain.languageVersion.set(JavaLanguageVersion.of(21)) }
 
 repositories {
@@ -46,7 +46,7 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.add("-Xlint:deprecation")
 }
 tasks.jar { from(listOf("LICENSE", "LICENSE-APACHE-2.0.txt", "NOTICE.txt")) { into("META-INF") } }
-tasks.buildPlugin { archiveFileName.set("SequenceDiagram-Legacy-1.5.2-IDEA2024.2.zip") }
+tasks.buildPlugin { archiveFileName.set("SequenceDiagram-Legacy-1.5.3-IDEA2024.2.zip") }
 tasks.named("publishPlugin") { enabled = false }
 tasks.test {
     maxHeapSize = "2g"

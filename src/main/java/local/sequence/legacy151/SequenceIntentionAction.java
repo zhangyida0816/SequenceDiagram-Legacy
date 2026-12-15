@@ -17,12 +17,12 @@ public class SequenceIntentionAction extends PsiElementBaseIntentionAction {
     @Override
     public
     @NotNull String getText() {
-        return "Generate sequence diagram (Legacy 1.5.2)";
+        return "Generate sequence diagram (Legacy 1.5.3)";
     }
 
     @Override
     public @NotNull String getFamilyName() {
-        return "SequenceDiagram Legacy 1.5.2";
+        return "SequenceDiagram Legacy 1.5.3";
     }
 
     @Override

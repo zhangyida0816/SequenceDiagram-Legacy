@@ -6,6 +6,8 @@ import com.intellij.openapi.progress.ProgressManager;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class CallStack {
     private final MethodDescription _method;
@@ -103,31 +105,51 @@ public class CallStack {
         }
     }
 
-    // Generate platUML file
+    private void collectNames(Map<String, String> names) {
+        ProgressManager.checkCanceled();
+        ClassDescription type = _method.getClassDescription();
+        names.putIfAbsent(type.getClassName(), type.getClassShortName());
+        for (var child : _calls) child.collectNames(names);
+    }
+
     public String generatePuml() {
         StringBuffer buffer = new StringBuffer();
         buffer.append("@startuml").append('\n');
         buffer.append("participant Actor").append('\n');
-        String classA = _method.getClassDescription().getClassShortName();
+        Map<String, String> names = new java.util.LinkedHashMap<>();
+        collectNames(names);
+        Set<String> used = new java.util.HashSet<>(names.values());
+        Set<String> seen = new java.util.HashSet<>(Set.of("Actor"));
+        Set<String> repeated = new java.util.HashSet<>();
+        for (String name : names.values()) if (!seen.add(name)) repeated.add(name);
+        int id = 0;
+        for (var entry : names.entrySet()) {
+            if (!repeated.contains(entry.getValue()) && entry.getValue().matches("[A-Za-z_][A-Za-z_0-9]*")) continue;
+            String alias;
+            do { alias = "SeqParticipant" + ++id; } while (!used.add(alias));
+            entry.setValue(alias);
+            buffer.append("participant \"").append(entry.getKey()).append("\" as ").append(alias).append('\n');
+        }
+        String classA = names.get(_method.getClassDescription().getClassName());
         String method = _method.getMethodName();
         buffer.append("Actor").append(" -> ").append(classA).append(" : ").append(method).append('\n');
         buffer.append("activate ").append(classA).append('\n');
-        generatePumlStr(buffer);
+        generatePumlStr(buffer, names);
         buffer.append("return").append('\n');
         buffer.append("@enduml");
         return buffer.toString();
     }
 
-    private void generatePumlStr(StringBuffer buffer) {
+    private void generatePumlStr(StringBuffer buffer, Map<String, String> names) {
         ProgressManager.checkCanceled();
-        String classA = _method.getClassDescription().getClassShortName();
+        String classA = names.get(_method.getClassDescription().getClassName());
 
         for (CallStack callStack : _calls) {
-            String classB = callStack.getMethod().getClassDescription().getClassShortName();
+            String classB = names.get(callStack.getMethod().getClassDescription().getClassName());
             String method = callStack.getMethod().getMethodName();
             buffer.append(classA).append(" -> ").append(classB).append(" : ").append(method).append('\n');
             buffer.append("activate ").append(classB).append('\n');
-            callStack.generatePumlStr(buffer);
+            callStack.generatePumlStr(buffer, names);
             buffer.append(classB).append(" --> ").append(classA).append('\n');
             buffer.append("deactivate ").append(classB).append('\n');
         }

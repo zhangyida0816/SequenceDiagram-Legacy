@@ -45,6 +45,12 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
         } finally { g.dispose(); }
     }
 
+    public void install(Model.Loaded data) {
+        pending = data.layout();
+        try { _model.accept(data); }
+        finally { pending = null; }
+    }
+
     public void install(String text, Prepared prepared) {
         pending = prepared;
         try { _model.setText(text, this); }

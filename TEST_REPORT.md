@@ -1,39 +1,41 @@
-# SequenceDiagram Legacy 1.5.2 验证报告
+# SequenceDiagram Legacy 1.5.3 验证报告
 
-2026-12-15 在 Windows 11 上完成。目标为 IntelliJ IDEA Community 2024.2.1，IC-242.21829.142。交付包为 SequenceDiagram-Legacy-1.5.2-IDEA2024.2.zip。
+2026-12-15 在 Windows 11 上验证，目标 IntelliJ IDEA Community 2024.2.1，IC-242.21829.142。基于官方 Vanco/SequencePlugin 的 v1.3.x 分支 1.5.1 提交 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78，保留该提交的 Apache-2.0 许可和作者声明。上一版本为本地提交 51a74079051e8096d649a19b237bf1d17372cb4a。修复分支 legacy/idea-242-1.5.3 的提交及文件清单见发行目录 COMMITS.txt、CHANGED_FILES.txt。
 
-- 官方 Vanco/SequencePlugin 的 v1.3.x 分支提交 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78，原项目版本 1.5.1，许可 Apache-2.0。按后续指定使用 1.5.1 基线，未混入后来的 AGPL 版本。
-- 审查基线 f0120ebf16756c48e4a4d6f7b78a3a0cc0a7628b，修复分支 legacy/idea-242-1.5.2。发行目录 COMMITS.txt 首行是修复提交，CHANGED_FILES.txt 列出相对基线的全部修改。
-- 成品 SHA-256 为 B4466A610B8B5416DEBCBD0B28562763E2013BC83CEB9B1CD6A8AACDEA37F651。ZIP、JAR 的 CRC 正常，沙箱加载的 JAR 与 ZIP 内的文件逐字节相同。描述符 ID 为 local.sequence.legacy151，版本 1.5.2，范围 242 至 242.*。JAR 包含 LICENSE、LICENSE-APACHE-2.0.txt 和 NOTICE.txt，类文件主版本为 65。
+## 交付包和验证环境
 
-## 构建和实际运行
+- SequenceDiagram-Legacy-1.5.3-IDEA2024.2.zip，SHA-256 为 5F24F0F517877DB84E4B307D01A2C7F614497C6C7BDBC9E94FA9BCFCBBB47F9D。内部 JAR 和外层 ZIP 校验通过，IDE 沙箱加载的 JAR 与发行 ZIP 中的 JAR 逐字节一致。ID local.sequence.legacy151，版本 1.5.3，兼容区间 242 至 242.*。类文件版本 65，含 LICENSE、LICENSE-APACHE-2.0.txt、NOTICE.txt。
+- Temurin 21、Gradle 8.10.2 和 IntelliJ Platform Gradle Plugin 2.2.1。指定本机 IC 2024.2.1 SDK，离线执行 clean buildPlugin test verifyPlugin --continue，19 个任务成功，3 分 4 秒。Plugin Verifier 1.384 对目标 IDE 返回 Compatible。
+- 常规测试 LegacyTest 8 项、ReviewTest 11 项、RepairTest 8 项、AuditTest 25 项、EdgeTest 8 项，共 60 项全通过。AuditTest 与第二轮独立审查代码仅输出目录不同，原先的 19 个失败断言全部通过。
+- 直接从 ZIP 解压的 JAR 加载插件，仅编译测试类，Windows JBR 21.0.3，Java 8 PSI，Test-Zip.ps1 -Stress 共 62/62 通过，用时 42.451 秒。包含前述 60 项和两项扩展测试，不重复相加。HTTP 和 HTTPS 代理仅在测试进程内设为不可用的本机端口。未物理断网或抓包。
+- Corretto 1.8.0_514 的 javac 和 java 编译并执行独立样例，输出 Java 8 OK 和 Reached Target.leaf。未改动系统 Java 环境变量和业务项目。
 
-| 验证 | 结果 |
+## 第二轮审查逐项复核
+
+| 审查项 | 实测结果 |
 | --- | --- |
-| Temurin 21、Gradle 8.10.2、IntelliJ Platform Gradle Plugin 2.2.1、指定本机 IC SDK | 离线执行 clean、buildPlugin、test、verifyPlugin 成功，19 个任务执行，3 分 28 秒 |
-| Plugin Verifier 1.384 | IC-242.21829.142 返回 Compatible |
-| Gradle 测试 | LegacyTest 8、ReviewTest 11、RepairTest 8 均通过，无跳过。旧 1.5.1 审查中失败的 8 项本次全部通过 |
-| 独立成品测试 | Test-Zip.ps1 用 JBR 21.0.3 从解压的成品加载插件，仅编译测试代码。27/27 通过，16.593 秒。追加 -Stress 后重新运行，共 29/29 通过，58.237 秒，两个数字有重叠 |
-| Java 8 工程 | 用 Corretto 1.8.0_514 的 javac 和 java 编译、运行独立示例，输出 Java 8 OK。IDE 测试使用 Java 8 PSI，开发 JDK 不改变业务项目配置 |
-| 真实图形界面 | 将 ZIP 解压到隔离的 IDEA 插件目录，沿用 Legacy 1.5.1 配置。与 Community 1.0.0 同时加载。IDE 启动，打开 Java 8 示例并在 step0 生成图，工具窗口正常。原深度 10 保留，末端 step10，11 个节点。设置改为 9 后，同一标签 ReGenerate 显示 step9，10 个节点。双击 step9 文字定位到 step8 中第 35 行。IDE 正常退出 |
+| A1 接口装饰器 | 2 层 4 个节点，10 层 6 个节点，Cycles 0，匹配 2/2，最终执行 Real.leaf。另对 1 到 10 每层验证节点数不减少。真递归、互调和九段单实现接口链测试通过 |
+| A2 字段改写 | 开启 Smart interface，调用方将 h.p 从 Red 改为 Blue 后指向 Blue，分支无法确定时未强选实现 |
+| A3 默认方法、父类 | 覆盖默认方法后只出现 Real.leaf。显式 super.go 时先进入 Real.go，再进入 Port.go 和 base |
+| A4 手选继承 | 从实现类菜单选择 Real，成功展开其继承的 Parent.go 和 leaf |
+| A5 类名冲突 | one.Service、two.Service、业务 Actor 与虚拟起点彼此分开。检查了 PlantUML 别名及两处匿名类的独立调用 |
+| A6 未使用的局部类、匿名类 | 声明未调用的 never 不出现，匿名对象调用一次只出现一次 leaf。原 Lambda 和回调父节点用例通过 |
+| A7 SDT | 正常往返通过。空文件、损坏 JSON、缺少右括号、多根、缺少字段等输入被拒绝。失败保留原模型 |
+| A8–A10 设置与配色 | 重置撤销未提交的变更，应用后不再误报修改。删除所选配色行，左方括号等字符不会造成正则错误，PNG 正常导出 |
+| A11 统计与方法引用 | 隐式默认构造器不再误计为未解析。局部 this::leaf 通过函数式接口调用可到达 leaf |
+| 入口、取消与性能 | 参数副本隔离、取消写入保留原文件、重复调用导航通过。600 个平级调用共 601 个节点，本次成品分析 508 毫秒。1003 个重复分支叶子均保留。超大图缩放为 6786 × 3562，72 个分块共 279862920 像素。另以 120 次调用的图逐像素对比分块及整图 |
+| Kotlin 与 Java | 新增真实 Kotlin 源文件入口调用 Java Worker 的测试，1、2、3 层分别生成 2、3、4 个节点，检查了 SDT 布局和边界叶子 |
 
-## 审查问题与回归结果
+原始输出在发行目录 evidence 中。audit-output 下的 empty.sdt、truncated.sdt 和 invalid.sdt 是故意构造的异常输入。原有 review-output 中的 getter-default.puml 为显式使用旧过滤策略的测试结果。
 
-| 场景 | 结果和证据 |
-| --- | --- |
-| 同一接口多个实例、赋值变化、手动覆盖 | dispatch.puml 分别指向 Red.redLeaf、Blue.blueLeaf，manual.puml 只选择 Red。局部重新赋值、字段和构造器直接初始化测试通过 |
-| 两个接口共享候选类、回调和链式调用 | branches.puml 的 A 选 Both、B 选 Other。lambdas.puml 保留 one、two，anonymous.puml 的 after 回到外层。pipeline.puml 中 first 只出现一次 |
-| 过滤与导航 | 排除 demo.order 及其子包后仍保留 demo.ordering。第二次 send(2) 的序号查找和 PSI 指针均正确。默认保留 getTotal 内的 calculate。getter-default.puml 专门演示旧版全过滤，getter-included.puml 为不过滤，当前默认行为由 testDirectAccessors 验证 |
-| 快照与刷新 | 对照 panel.sdt、export.puml，导出没有额外加入 Blue。刷新读取新深度并保留手选实现和当前图的排除项。测试覆盖 .sdt 保存、读取及 PNG、PlantUML 导出 |
-| 递归与规模 | 1、5、10 层，九段单实现接口链，自递归及互递归通过。600 个平级调用加入口共 601 个节点，首次成品测试该项 361 毫秒。另有 1001 次直接调用及两处分支，全部 1003 个 leaf 均存在。没有按节点总数截断 |
-| 超大 PNG | 240 个类的图为 23091 × 12120，原图像素需 1119451680 字节。原尺寸单张在分配前拒绝并保留原文件。缩放图 6786 × 3562 可正常解码。72 个分块逐张读取后共 279862920 像素，与原尺寸相符。未逐像素比对视觉内容 |
-| 写入失败与取消 | 对空内容、模拟写入异常、写入临时文件后抛出 ProcessCanceledException 分别检查原文件，均保持原内容。最后一种验证异常透传和文件保护，没有在 GUI 中点击取消 |
+## 图形界面验证
 
-发行目录 evidence 下包含构建摘录、成品测试日志、验证报告、GUI 日志摘录及 sample-output、review-output、stress-output 三组输出。复测步骤见 BUILD.md。
+在已有隔离沙箱中备份 1.5.2 测试包，从磁盘解压交付 ZIP，使用 runIde -x prepareSandbox 启动目标 IDE。日志确认同时加载 Legacy 1.5.3 与 Community 1.0.0，保留了沙箱旧设置 9 层。在 JDK 8 测试工程的 DelegationDemo.entry 上使用 Ctrl+Alt+Shift+Q，时序图成功展开两次 Task.run 到 Target.leaf。将深度设为 10 并在原标签 ReGenerate，底栏为 6 节点、0 达到上限、0 循环、0 未解析、接口匹配 2/2。双击 leaf 文字后编辑器状态栏定位到 Target.run 第 23 行第 13 列。IDE 正常退出，保存的深度为 10。
 
-## 边界与风险
+启动时 IDE 报告内置 com.intellij.gradle 的 GradleJvmSupportMatrix 初始化异常，原因 IllegalArgumentException 25，与上次沙箱相同。未更改该内置插件。未发现 Legacy 的重复注册、类缺失或加载错误。日志另有 Gradle 本地连接警告，构建及 Verifier 正常完成。
 
-- 运行逻辑在本机执行，无远程授权或在线分析。测试使用离线 Gradle 和成品测试进程的不可用 HTTP/HTTPS 代理，未物理断网或抓包。GUI 测试用隔离目录解压安装，未在用户日常 IDE 中执行从磁盘安装，也未与商业版同启。若旧 Community 与其他插件已冲突，需另行禁用旧 Community。
-- GUI 日志有内置 com.intellij.gradle 的 GradleJvmSupportMatrix 初始化异常（IllegalArgumentException 25）及序列化警告。启动、生成和导航仍完成，未发现本插件重复注册或加载异常。未针对该内置组件作改动。
-- 验证限于 IC 2024.2.1 和 Java 示例，未覆盖 Ultimate、Kotlin 生成、用户业务工程、2019 同源码对照及所有文件选择对话框。需要内置 Java 和 Kotlin K1。Legacy 1.5.1 原有格式不含 SVG、JPEG、TIFF、Mermaid。
-- 多实现无法静态确定时保留接口并报告歧义。代理、注入、反射等情况仍可能缺少运行时调用。超宽调用树仍消耗时间和内存，后台任务有可取消进度，不能保证任何规模都不卡顿。文件系统不支持原子替换时，导出可能失败，建议选择本地磁盘。
+## 限制
+
+- 未在用户日常 IDE 上安装，未测试商业版共存、Ultimate、K2、用户业务源码或 IDEA 2019 同项目对比。旧 Community 与商业版若已冲突，应另行禁用旧 Community。保留内置 Java 和 Kotlin K1 插件。
+- 静态分析仍无法保证还原反射、代理、异步框架、跨方法别名及运行时注入。方法引用分析以可确定的接收对象为限。匿名类标识含源码位置，已有旧图不会自动补回缺失调用。配色以星号作通配符，旧正则规则可能需调整。
+- 文件错误、取消及设置回滚主要由自动化用例验证，未逐一手动点击所有文件对话框、模拟源码删除或 GUI 中途取消。宽图优化不代表任意规模工程都能即时生成。1.5.1 原有导出范围为 PNG、PlantUML 和 SDT，不含后续版本的新格式。

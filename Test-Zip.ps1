@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$JbrHome,
     [Parameter(Mandatory)][string]$GradleHome,
     [switch]$Stress,
-    [string]$Zip = 'build/distributions/SequenceDiagram-Legacy-1.5.2-IDEA2024.2.zip'
+    [string]$Zip = 'build/distributions/SequenceDiagram-Legacy-1.5.3-IDEA2024.2.zip'
 )
 $ErrorActionPreference = 'Stop'
 $IdeaHome = (Resolve-Path -LiteralPath $IdeaHome).Path
@@ -15,7 +15,7 @@ $dir = (New-Item -ItemType Directory -Path ("build/zip-" + [guid]::NewGuid().ToS
 Expand-Archive -LiteralPath $Zip -DestinationPath "$dir/plugins"
 $cp = "$IdeaHome/lib/*;$IdeaHome/lib/modules/*;$IdeaHome/plugins/java/lib/*;$IdeaHome/plugins/java/lib/modules/*;$IdeaHome/plugins/Kotlin/lib/*;$GradleHome/lib/junit-4.13.2.jar;$GradleHome/lib/hamcrest-core-1.3.jar;$GradleHome/lib/plugins/opentest4j-1.3.0.jar;$dir/plugins/SequenceDiagram-Legacy151/lib/*;$dir/classes"
 $files = (Get-ChildItem src/test/java -Recurse -Filter *.java).FullName
-$tests = @('local.sequence.legacy151.LegacyTest', 'local.sequence.legacy151.ReviewTest', 'local.sequence.legacy151.RepairTest')
+$tests = @('local.sequence.legacy151.LegacyTest', 'local.sequence.legacy151.ReviewTest', 'local.sequence.legacy151.RepairTest', 'local.sequence.legacy151.AuditTest', 'local.sequence.legacy151.EdgeTest')
 if ($Stress) {
     $files += (Resolve-Path 'validation/StressTest.java').Path
     $tests += 'local.sequence.legacy151.StressTest'

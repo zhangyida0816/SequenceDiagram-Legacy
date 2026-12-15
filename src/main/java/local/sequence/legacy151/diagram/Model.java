@@ -40,36 +40,45 @@ public class Model {
         return true;
     }
 
+    public record Loaded(File file, String text, Display.Prepared layout) {}
+
+    public static Loaded prepareLoad(File file) throws IOException {
+        String text = java.nio.file.Files.readString(file.toPath()).replace("\r\n", "\n").replace('\r', '\n');
+        if (text.isBlank()) throw new IOException("Empty SDT file");
+        if (!text.endsWith("\n")) text += "\n";
+        try {
+            return new Loaded(file, text, Display.prepare(text));
+        } catch (IllegalArgumentException error) {
+            throw new IOException("Invalid or incomplete SDT file", error);
+        }
+    }
+
+    void accept(Loaded data) {
+        setFile(data.file());
+        internalSetText(data.text(), this);
+        setModified(false);
+    }
+
     public boolean readFromFile(File f) {
         try {
-            StringBuilder sb = new StringBuilder(1024);
-            BufferedReader br = new BufferedReader(new FileReader(f));
-            String s;
-            while((s = br.readLine()) != null) {
-                sb.append(s);
-                sb.append("\n");
-            }
-            br.close();
-            setFile(f);
-            internalSetText(sb.toString(), this);
-            setModified(false);
+            accept(prepareLoad(f));
             return true;
-        } catch(IOException ioe) {
-            ioe.printStackTrace();
+        } catch(IOException error) {
             return false;
         }
     }
 
+    public void saved(File file) {
+        setFile(file);
+        setModified(false);
+    }
+
     public boolean writeToFile(File f) {
         try {
-            String text = getText().stripTrailing();
-            if (text.isEmpty()) return false;
-            SafeFiles.writeText(f.toPath(), text + System.lineSeparator());
-            setFile(f);
-            setModified(false);
+            SafeFiles.writeText(f.toPath(), getText().stripTrailing() + System.lineSeparator());
+            saved(f);
             return true;
         } catch(IOException ioe) {
-            ioe.printStackTrace();
             return false;
         }
     }

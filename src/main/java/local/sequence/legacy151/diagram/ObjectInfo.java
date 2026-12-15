@@ -25,19 +25,14 @@ public class ObjectInfo extends Info {
     public void addMethod(MethodInfo mi) {
         if(LOGGER.isDebugEnabled())
             LOGGER.debug("addMethod(" + mi + ")");
-        int possible = -1;
-        for(int i = 0; i < _methods.size(); ++i) {
-            MethodInfo otherMethod = _methods.get(i);
-            if(otherMethod.getStartSeq() > mi.getStartSeq()) {
-                possible = i;
-                break;
-            }
-        }
-        if(possible == -1)
-            _methods.add(mi);
-        else
-            _methods.add(possible, mi);
+        _methods.add(mi);
     }
+
+    void finishMethods() {
+        _methods.sort(java.util.Comparator.comparingInt(MethodInfo::getStartSeq));
+    }
+
+    void qualify() { _name = _fullName.equals(ACTOR_NAME) ? "Actor (class)" : _fullName; }
 
     public List<MethodInfo> getMethods() {
         return _methods;
@@ -65,14 +60,14 @@ public class ObjectInfo extends Info {
     }
 
     public int hashCode() {
-        return _name.hashCode();
+        return _fullName.hashCode();
     }
 
     public boolean equals(Object o) {
-        return _name.equals(((ObjectInfo)o)._name);
+        return o instanceof ObjectInfo other && isActor() == other.isActor() && _fullName.equals(other._fullName);
     }
 
     public boolean isActor() {
-        return _name.equals(ACTOR_NAME);
+        return _seq == 0 && _fullName.equals(ACTOR_NAME);
     }
 }

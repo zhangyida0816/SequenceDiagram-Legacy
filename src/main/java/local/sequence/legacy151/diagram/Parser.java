@@ -22,6 +22,7 @@ public class Parser {
     private final CallInfoStack _callInfoStack = new CallInfoStack();
     private final List<Link> _linkList = new ArrayList<>();
     private final List<ObjectInfo> _objList = new ArrayList<>();
+    private final Map<String, ObjectInfo> byClass = new HashMap<>();
     private int _currentHorizontalSeq = 0;
     private int _currentVerticalSeq = 0;
 
@@ -39,12 +40,24 @@ public class Parser {
             if (c == -1) {
                 break;
             } else if (c == '(') {
+                if (!_objList.isEmpty() && _callInfoStack.size() == 1) throw new IOException("Multiple roots");
                 String methodName = readIdent(reader);
                 addCall(methodName);
             } else if (c == ')') {
+                if (_callInfoStack.size() < 2) throw new IOException("Unexpected closing parenthesis");
                 addReturn();
             } else {
-                LOGGER.error("Error '" + (char) c + "'");
+                throw new IOException("Unexpected diagram character");
+            }
+        }
+        if (!_objList.isEmpty() && _callInfoStack.size() != 1) throw new IOException("Incomplete diagram");
+        Map<String, ObjectInfo> labels = new HashMap<>();
+        for (ObjectInfo obj : _objList) {
+            obj.finishMethods();
+            ObjectInfo other = labels.putIfAbsent(obj.getName(), obj);
+            if (other != null) {
+                if (!other.isActor()) other.qualify();
+                obj.qualify();
             }
         }
         resolveBackCalls();
@@ -72,13 +85,17 @@ public class Parser {
         return _objList;
     }
 
-    private void addCall(String calledMethod) {
+    private void addCall(String calledMethod) throws IOException {
         com.intellij.openapi.progress.ProgressManager.checkCanceled();
         MethodDescription m = gson.fromJson(calledMethod, MethodDescription.class);
+        if (m == null || !m.isComplete()) throw new IOException("Invalid method record");
         boolean isLambda = Objects.equals(m.getMethodName(), Constants.Lambda_Invoke);
 
         if (isLambda) {
-            m = gson.fromJson(calledMethod, LambdaExprDescription.class);
+            var lambda = gson.fromJson(calledMethod, LambdaExprDescription.class);
+            if (lambda.getEnclosedMethodName() == null || lambda.getEnclosedMethodArgTypes() == null)
+                throw new IOException("Incomplete lambda");
+            m = lambda;
         }
 
         ClassDescription c = m.getClassDescription();
@@ -88,14 +105,11 @@ public class Parser {
             _objList.add(objectInfo);
             _callInfoStack.push(new CallInfo(objectInfo, "aMethod", _currentVerticalSeq));
         }
-        ObjectInfo objectInfo = new ObjectInfo(c.getClassName(), c.getAttributes(), _currentHorizontalSeq);
-        int i = _objList.indexOf(objectInfo);
-        if (i == -1) {
-            ++_currentHorizontalSeq;
-            _objList.add(objectInfo);
-        } else {
-            objectInfo = _objList.get(i);
-        }
+        ObjectInfo objectInfo = byClass.computeIfAbsent(c.getClassName(), name -> {
+            ObjectInfo obj = new ObjectInfo(name, c.getAttributes(), _currentHorizontalSeq++);
+            _objList.add(obj);
+            return obj;
+        });
 
         CallInfo callInfo = isLambda ? new LambdaInfo(objectInfo, m, _currentVerticalSeq)
                 : new CallInfo(objectInfo, m, _currentVerticalSeq);
@@ -180,57 +194,23 @@ public class Parser {
             reader.unread(c);
     }
 
+    // Read exactly one JSON object, allowing whitespace and parentheses inside strings.
     private String readNonWhitespace(PushbackReader r) throws IOException {
-        int c = -1;
-        StringBuilder sb = new StringBuilder();
-        int deep = 0;
-        boolean isGeneric = false;
-        while ((c = r.read()) != -1) {
-            if (c == ')')
-                break;
-            else if (c == '\\') {
-                int u = r.read();
-                if (u != -1 && u == 'u') {
-                    StringBuilder tmp = new StringBuilder();
-                    tmp.append((char) c).append((char) u);
-                    for (int j = 0; j < 4; j++) {
-                        u = r.read();
-                        tmp.append((char) u);
-                    }
-                    if (tmp.toString().equals("\\u003c")) {
-                        deep++;
-                        isGeneric = true;
-                        sb.append(tmp);
-                    } else if (tmp.toString().equals("\\u003e")) {
-                        deep--;
-                        if (deep == 0)
-                            isGeneric = false;
-                        sb.append(tmp);
-                    } else {
-                        sb.append(tmp);
-                    }
-                }
-            } else if (c == '<') {
-                deep++;
-                isGeneric = true;
-                sb.append((char) c);
-            } else if (c == '>') {
-                deep--;
-                if (deep == 0)
-                    isGeneric = false;
-                sb.append((char) c);
-            } else if (Character.isWhitespace((char) c)) {
-                if (isGeneric) {
-                    sb.append((char) c);
-                } else {
-                    break;
-                }
-            } else
-                sb.append((char) c);
+        if (r.read() != '{') throw new IOException("Expected method record");
+        StringBuilder value = new StringBuilder("{");
+        int braces = 1;
+        boolean quoted = false, escaped = false;
+        while (braces > 0) {
+            int c = r.read();
+            if (c == -1) throw new IOException("Truncated method record");
+            value.append((char)c);
+            if (escaped) escaped = false;
+            else if (quoted && c == '\\') escaped = true;
+            else if (c == '"') quoted = !quoted;
+            else if (!quoted && c == '{') braces++;
+            else if (!quoted && c == '}') braces--;
         }
-        if (c != -1)
-            r.unread(c);
-        return sb.toString();
+        return value.toString();
     }
 
     private class CallInfoStack {

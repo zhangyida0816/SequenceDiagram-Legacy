@@ -56,8 +56,8 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
     }
 
     public CallStack generate(PsiMethod psiMethod) {
-        CallStack javaCall = new SequenceGenerator(params).generate(psiMethod);
-        LOGGER.debug("[JAVACall]:" + javaCall.generateText());
+        CallStack javaCall = new SequenceGenerator(params).generateAtDepth(psiMethod, depth);
+        if (LOGGER.isDebugEnabled()) LOGGER.debug("[JAVACall]:" + javaCall.generateText());
         if (topStack == null) {
             topStack = javaCall;
             currentStack = topStack;
@@ -145,27 +145,31 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
         return DescriptorToSourceUtils.descriptorToDeclaration(candidateDescriptor);
     }
 
-    private void methodCall(PsiElement psiElement) {
-        if (psiElement == null) return;
-        // if (!params.getMethodFilter().allow(psiMethod)) return;
-
-        if (depth < params.getMaxDepth() - 1) {
-            CallStack oldStack = currentStack;
-            depth++;
-            LOGGER.debug("+ depth = " + depth + " method = " + psiElement.getText());
-            generate(psiElement);
+    private void methodCall(PsiElement target) {
+        com.intellij.openapi.progress.ProgressManager.checkCanceled();
+        if (target == null || currentStack == null) return;
+        if (target instanceof PsiMethod java && !params.getMethodFilter().allow(java)) return;
+        if (depth >= params.getMaxDepth() - 1) {
+            MethodDescription leaf = createMethod(target);
+            if (leaf != null) currentStack.methodCall(leaf).remember(target);
+            return;
+        }
+        CallStack oldStack = currentStack;
+        depth++;
+        try {
+            generate(target);
+        } finally {
             depth--;
-            LOGGER.debug("- depth = " + depth + " method = " + psiElement.getText());
             currentStack = oldStack;
-        } else {
-            currentStack.methodCall(createMethod(psiElement));
         }
     }
 
-    private MethodDescription createMethod(PsiElement psiElement) {
-        if (psiElement instanceof KtClass) return createMethod((KtClass) psiElement);
-        else if (psiElement instanceof KtNamedFunction) return createMethod((KtNamedFunction) psiElement);
-        // todo Something else
+    private MethodDescription createMethod(PsiElement element) {
+        if (element instanceof PsiMethod java) return new SequenceGenerator(params).createMethod(java);
+        if (element instanceof KtClass type) return createMethod(type);
+        if (element instanceof KtNamedFunction function) return createMethod(function);
+        if (element instanceof KtPrimaryConstructor ctor) return createMethod(ctor);
+        if (element instanceof KtSecondaryConstructor ctor) return createMethod(ctor);
         return null;
     }
 
@@ -228,7 +232,7 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
     }
 
     private MethodDescription createMethod(KtClass ktClass) {
-        ClassDescription classDescription = new ClassDescription(ktClass.getFqName().asString(), new ArrayList<>());
+        ClassDescription classDescription = new ClassDescription(ktClass.getFqName() == null ? ktClass.getName() : ktClass.getFqName().asString(), new ArrayList<>());
         List<String> attributes = createAttributes(ktClass.getModifierList());
         String returnType = ktClass.getName();
 

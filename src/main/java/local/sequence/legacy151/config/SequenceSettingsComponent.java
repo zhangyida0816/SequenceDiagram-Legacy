@@ -114,6 +114,8 @@ public class SequenceSettingsComponent implements ActionListener {
     }
 
     public void apply(SequenceSettingsState sequenceSettingsState) {
+        if (_excludeTable.isEditing()) _excludeTable.getCellEditor().stopCellEditing();
+        if (_colorMapTable.isEditing()) _colorMapTable.getCellEditor().stopCellEditing();
         sequenceSettingsState.CLASS_COLOR = _classColor.getBackground();
         sequenceSettingsState.EXTERNAL_CLASS_COLOR = _externalClassColor.getBackground();
         sequenceSettingsState.METHOD_BAR_COLOR = _methodBarColor.getBackground();
@@ -128,6 +130,8 @@ public class SequenceSettingsComponent implements ActionListener {
         sequenceSettingsState.FONT_SIZE = Integer.parseInt(((String) Objects.requireNonNull(_fondSize.getSelectedItem())));
         sequenceSettingsState.setExcludeList(_excludeTableModel.getExcludeList());
         sequenceSettingsState.setColorMappingList(_colorMapTableModel.getColorMapEntryList());
+        // Rebuild the draft. Apply must not leave mutable rows shared with the service.
+        reset(sequenceSettingsState);
     }
 
     public void reset(SequenceSettingsState sequenceSettingsState) {
@@ -143,8 +147,12 @@ public class SequenceSettingsComponent implements ActionListener {
         _use3dView.setSelected(sequenceSettingsState.USE_3D_VIEW);
         _fontName.setSelectedItem(sequenceSettingsState.FONT_NAME);
         _fondSize.setSelectedItem(String.valueOf(sequenceSettingsState.FONT_SIZE));
-        _excludeTableModel.setExcludeList(new ArrayList<>(sequenceSettingsState.getExcludeList()));
-        _colorMapTableModel.setColorMapEntryList(new ArrayList<>(sequenceSettingsState.getColorMappingList()));
+        _excludeTableModel.setExcludeList(sequenceSettingsState.getExcludeList().stream()
+                .map(row -> new ExcludeEntry(row.getExcludeName(), row.isEnabled()))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
+        _colorMapTableModel.setColorMapEntryList(sequenceSettingsState.getColorMappingList().stream()
+                .map(row -> new ColorMapEntry(row.getRegex(), row.getColor()))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
     }
 
     public void actionPerformed(ActionEvent e) {
@@ -186,8 +194,9 @@ public class SequenceSettingsComponent implements ActionListener {
                     _colorMapTableModel.addColorMapEntry(regex, Color.ORANGE);
                 break;
             case "removeColorMapEntry": {
-                int index = _excludeTable.getSelectedRow();
-                if (index != -1) {
+                int index = _colorMapTable.getSelectedRow();
+                if (index >= 0 && index < _colorMapTable.getRowCount()) {
+                    index = _colorMapTable.convertRowIndexToModel(index);
                     _colorMapTableModel.removeColorMapEntry(index);
                 }
                 break;

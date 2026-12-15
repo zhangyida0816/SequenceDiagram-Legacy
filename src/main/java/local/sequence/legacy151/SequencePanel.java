@@ -40,7 +40,8 @@ public class SequencePanel extends JPanel {
     private SequenceParams _sequenceParams;
     private CallStack snapshot;
     private final JLabel summary = new JLabel();
-    private PsiElement psiElement;
+    private final com.intellij.psi.SmartPsiElementPointer<PsiElement> entry;
+    private final com.intellij.openapi.project.Project project;
     private String _titleName;
     private final JScrollPane _jScrollPane;
 
@@ -53,7 +54,9 @@ public class SequencePanel extends JPanel {
             this.navigable = navigable;
         }
 
-        psiElement = psiMethod;
+        project = psiMethod == null ? null : psiMethod.getProject();
+        entry = psiMethod == null ? null : com.intellij.psi.SmartPointerManager.getInstance(project)
+                .createSmartPsiElementPointer(psiMethod);
         _sequenceParams = sequenceParams;
 
 
@@ -99,13 +102,14 @@ public class SequencePanel extends JPanel {
     private <T> T background(Supplier<T> query) {
         return ProgressManager.getInstance().runProcessWithProgressSynchronously(
                 (ThrowableComputable<T, RuntimeException>) query::get,
-                SequenceService.PLUGIN_NAME, true, psiElement == null ? null : psiElement.getProject());
+                SequenceService.PLUGIN_NAME, true, project);
     }
 
     private <T> T readDiagram(Supplier<T> query) {
         return background(() -> ReadAction.compute(query::get));
     }
 
+    private record Analysis(CallStack tree, AnalysisStats stats) {}
     private record Generated(CallStack tree, String text, Display.Prepared layout, AnalysisStats stats) {}
 
     public void generate() { generate(_sequenceParams); }
@@ -113,26 +117,35 @@ public class SequencePanel extends JPanel {
     public void regenerate() { generate(_sequenceParams.refreshed()); }
 
     private void generate(SequenceParams options) {
-        if (psiElement == null || !psiElement.isValid()
-                || !(psiElement instanceof PsiMethod || psiElement instanceof KtFunction)) return;
-        IGenerator generator = GeneratorFactory.createGenerator(psiElement.getLanguage(), options);
+        if (entry == null || project.isDisposed()) return;
         Generated result = background(() -> {
-            CallStack tree = ReadAction.compute(() -> psiElement.isValid() ? generator.generate(psiElement) : null);
-            if (tree == null) return null;
-            String text = tree.generateSequence();
-            return new Generated(tree, text, Display.prepare(text),
-                    generator instanceof SequenceGenerator java ? java.stats() : null);
+            var analysis = ReadAction.compute(() -> {
+                PsiElement element = entry.getElement();
+                if (!(element instanceof PsiMethod || element instanceof KtFunction)) return null;
+                IGenerator generator = GeneratorFactory.createGenerator(element.getLanguage(), options);
+                CallStack tree = generator.generate(element);
+                return tree == null ? null : new Analysis(tree,
+                        generator instanceof SequenceGenerator java ? java.stats() : null);
+            });
+            if (analysis == null) return null;
+            String text = analysis.tree().generateSequence();
+            return new Generated(analysis.tree(), text, Display.prepare(text), analysis.stats());
         });
-        if (result == null) return;
-        // Commit the model, navigation and export snapshot only after the worker succeeds.
+        if (result == null) {
+            summary.setText("Cannot refresh this diagram. Generate a new diagram from the source method.");
+            summary.setToolTipText(null);
+            summary.setVisible(true);
+            return;
+        }
+        // Only commit options after a completed analysis and layout.
         _display.install(result.text(), result.layout());
         _sequenceParams = options;
         snapshot = result.tree();
         _titleName = snapshot.getMethod().getTitleName();
+        summary.setVisible(result.stats() != null);
         if (result.stats() != null) {
             summary.setText(result.stats().summary(options.getMaxDepth()));
             summary.setToolTipText(result.stats().details());
-            summary.setVisible(true);
         }
     }
 
@@ -256,7 +269,8 @@ public class SequencePanel extends JPanel {
         @Override
         public void update(@NotNull AnActionEvent e) {
             Presentation presentation = e.getPresentation();
-            presentation.setEnabled(psiElement != null);
+            presentation.setEnabled(entry != null && !project.isDisposed() && entry.getElement() != null);
+            if (entry != null && !presentation.isEnabled()) presentation.setDescription("Source no longer available");
         }
     }
 
@@ -286,7 +300,7 @@ public class SequencePanel extends JPanel {
                 (ThrowableComputable<Void, IOException>) () -> {
                     exporter.save(target.toPath(), selected);
                     return null;
-                }, "Exporting " + target.getName(), true, psiElement == null ? null : psiElement.getProject());
+                }, "Exporting " + target.getName(), true, project);
     }
 
     private class ExportAction extends AnAction {
@@ -331,6 +345,30 @@ public class SequencePanel extends JPanel {
         }
     }
 
+    public boolean loadDiagram(File file) {
+        try {
+            Model.Loaded loaded = ProgressManager.getInstance().runProcessWithProgressSynchronously(
+                    (ThrowableComputable<Model.Loaded, IOException>) () -> Model.prepareLoad(file),
+                    "Opening " + file.getName(), true, project);
+            _display.install(loaded);
+            _titleName = file.getName();
+            snapshot = null;
+            summary.setVisible(false);
+            return true;
+        } catch (IOException error) {
+            JOptionPane.showMessageDialog(this, error.getMessage(), "Cannot open diagram", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
+    private void saveText(File target, String text) throws IOException {
+        ProgressManager.getInstance().runProcessWithProgressSynchronously(
+                (ThrowableComputable<Void, IOException>) () -> {
+                    SafeFiles.writeText(target.toPath(), text);
+                    return null;
+                }, "Saving " + target.getName(), true, project);
+    }
+
     private class LoadAction extends AnAction {
         public LoadAction() {
             super("Open Diagram", "Open SequenceDiagram text (.sdt) file", SequenceLegacy151Icons.OPEN_ICON);
@@ -353,8 +391,7 @@ public class SequencePanel extends JPanel {
             int returnVal = chooser.showOpenDialog(SequencePanel.this);
             if (returnVal == JFileChooser.APPROVE_OPTION) {
                 File file = chooser.getSelectedFile();
-                _titleName = file.getName();
-                _model.readFromFile(file);
+                loadDiagram(file);
             }
 
         }
@@ -364,7 +401,7 @@ public class SequencePanel extends JPanel {
 
         @Override
         public void update(@NotNull AnActionEvent e) {
-            e.getPresentation().setEnabled(psiElement == null);
+            e.getPresentation().setEnabled(entry == null);
         }
     }
 
@@ -394,7 +431,10 @@ public class SequencePanel extends JPanel {
                     if (!selectedFile.getName().endsWith("sdt"))
                         selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".sdt");
 
-                    if (approve(selectedFile) && !_model.writeToFile(selectedFile)) throw new IOException("Cannot save the diagram.");
+                    if (approve(selectedFile)) {
+                        saveText(selectedFile, _model.getText().stripTrailing() + System.lineSeparator());
+                        _model.saved(selectedFile);
+                    }
                 }
             } catch (ProcessCanceledException canceled) {
                 throw canceled;
@@ -442,7 +482,7 @@ public class SequencePanel extends JPanel {
                     if (!approve(selectedFile)) return;
                     String uml = generatePuml();
 
-                    SafeFiles.writeText(selectedFile.toPath(), uml);
+                    saveText(selectedFile, uml);
                 }
             } catch (ProcessCanceledException canceled) {
                 throw canceled;
@@ -484,8 +524,9 @@ public class SequencePanel extends JPanel {
         }
 
         public void actionPerformed(@NotNull AnActionEvent anActionEvent) {
-            _sequenceParams.exclude(new SingleClassFilter(_objectInfo.getFullName()));
-            generate();
+            var next = _sequenceParams.copy();
+            next.exclude(new SingleClassFilter(_objectInfo.getFullName()));
+            generate(next);
         }
     }
 
@@ -498,12 +539,13 @@ public class SequencePanel extends JPanel {
         }
 
         public void actionPerformed(@NotNull AnActionEvent anActionEvent) {
-            _sequenceParams.exclude(new SingleMethodFilter(
+            var next = _sequenceParams.copy();
+            next.exclude(new SingleMethodFilter(
                     _methodInfo.getObjectInfo().getFullName(),
                     _methodInfo.getRealName(),
                     _methodInfo.getArgTypes()
             ));
-            generate();
+            generate(next);
 
         }
     }
@@ -520,11 +562,12 @@ public class SequencePanel extends JPanel {
 
         @Override
         public void actionPerformed(@NotNull AnActionEvent anActionEvent) {
-            _sequenceParams.getInterfaceImplFilter().put(
+            var next = _sequenceParams.copy();
+            next.getInterfaceImplFilter().put(
                     face,
                     new ImplementClassFilter(impl)
             );
-            generate();
+            generate(next);
         }
     }
 
@@ -536,6 +579,7 @@ public class SequencePanel extends JPanel {
 
         public void displayMenuForScreenObject(ScreenObject screenObject, int x, int y) {
             DefaultActionGroup actionGroup = new DefaultActionGroup("SequencePopup", true);
+            if (entry == null) return;
             actionGroup.add(new GotoSourceAction(screenObject));
             if (screenObject instanceof DisplayObject) {
                 DisplayObject displayObject = (DisplayObject) screenObject;

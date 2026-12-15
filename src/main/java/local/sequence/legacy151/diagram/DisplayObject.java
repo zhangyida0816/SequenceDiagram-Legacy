@@ -77,21 +77,18 @@ public class DisplayObject extends ScreenObject {
         _returns.add(cr);
     }
 
-    void addMethod(DisplayMethod displayMethod) {
-        if(LOGGER.isDebugEnabled())
-            LOGGER.debug("DisplayObject addMethod(" + displayMethod + ")");
-        if(_methods.isEmpty()) {
-            displayMethod.setHorizontalSeq(0);
-        } else {
-            int enclosingCount = 0;
-            for (DisplayMethod otherMb : _methods) {
-                if ((otherMb.getStartSeq() < displayMethod.getStartSeq()) &&
-                        (otherMb.getEndSeq() > displayMethod.getEndSeq()))
-                    ++enclosingCount;
-            }
-            displayMethod.setHorizontalSeq(enclosingCount);
-        }
-        _methods.add(displayMethod);
+    // Sorted by start: the remaining open intervals are exactly the enclosing calls.
+    private final java.util.ArrayDeque<Integer> ends = new java.util.ArrayDeque<>();
+    private final java.util.NavigableMap<Integer, Integer> depths = new java.util.TreeMap<>();
+
+    void addMethod(DisplayMethod method) {
+        int start = method.getStartSeq(), end = method.getEndSeq();
+        while (!ends.isEmpty() && ends.peek() < start) ends.pop();
+        method.setHorizontalSeq(ends.size());
+        depths.put(start, ends.size() + 1);
+        depths.put(end + 1, ends.size());
+        ends.push(end);
+        _methods.add(method);
     }
 
     public ObjectInfo getObjectInfo() {
@@ -181,12 +178,8 @@ public class DisplayObject extends ScreenObject {
     public int getMethodDepth(int seq) {
         if(LOGGER.isDebugEnabled())
             LOGGER.debug("getMethodDepth(" + seq + ")");
-        int depth = 0;
-        for (DisplayMethod displayMethod : _methods) {
-            if ((displayMethod.getStartSeq() <= seq) && (displayMethod.getEndSeq() >= seq))
-                ++depth;
-        }
-        return depth;
+        var entry = depths.floorEntry(seq);
+        return entry == null ? 0 : entry.getValue();
     }
 
     public DisplayMethod findMethod(int x, int y) {
@@ -223,7 +216,7 @@ public class DisplayObject extends ScreenObject {
                 continue;
             if (!SequenceSettingsState.getInstance().SHOW_RETURN_ARROWS && displayLink instanceof DisplayCallReturn)
                 continue;
-            if (displayLink.getTo().getObjectInfo().getName().equals(ObjectInfo.ACTOR_NAME))
+            if (displayLink.getTo().getObjectInfo().isActor())
                 continue;
             displayLink.paint(g2);
         }
