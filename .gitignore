@@ -5,6 +5,7 @@
 .sandbox/
 build/
 out/
-gradle.properties
+.sdk/
+.intellijPlatform/
 *.iml
 target/

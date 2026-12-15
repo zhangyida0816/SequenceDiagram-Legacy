@@ -1,5 +1,16 @@
 # SequenceDiagram Changelog
 
+## 1.5.1 Legacy for IDEA 2024.2.1 (2026-12-15)
+
+- Based on Vanco/SequencePlugin f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78. Unofficial Apache-2.0 port.
+- Build with Gradle 8.10.2, IntelliJ Platform plugin 2.2.1, JDK 21 and IDEA IC-242.21829.142. Disable publishing.
+- Isolate packages, plugin and action IDs, tool window, icons, settings services and persistent state. Use Ctrl+Alt+Shift+Q.
+- Adapt platform service lookup, action updates, annotation builder, logging, stack containers, Swing APIs and Markdown rendering. Avoid changing the IDE look and feel for PNG export.
+- Run index queries in background read actions and return to the UI thread to open editors.
+- Preserve 1.5.1 Java depth accounting and filters. Add Java 8 fixture, IDE integration tests and ZIP-based tests.
+
+## Upstream history
+
 ## [Unreleased]
 ### Added
 - Kotlin support(experimental)

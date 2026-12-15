@@ -1,0 +1,5 @@
+SequenceDiagram Legacy 1.5.1 for IntelliJ IDEA 2024.2.1
+Unofficial compatibility port of Vanco/SequencePlugin, Copyright 2015 van.fan@outlook.com
+https://github.com/Vanco/SequencePlugin/tree/f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78
+Original authors and credits are retained in the sources. Licensed under Apache License 2.0.
+Changes include a private namespace, platform API updates, packaging and tests.

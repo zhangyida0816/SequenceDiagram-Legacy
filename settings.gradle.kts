@@ -1,2 +1,1 @@
-rootProject.name = "SequencePlugin"
-
+rootProject.name = "SequenceDiagram-Legacy151"
