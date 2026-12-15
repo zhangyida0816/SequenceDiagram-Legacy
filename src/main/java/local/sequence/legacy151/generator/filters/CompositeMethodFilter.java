@@ -17,14 +17,12 @@ public class CompositeMethodFilter implements MethodFilter {
         _filters.remove(filter);
     }
 
-    @Override
-    public boolean allow(PsiMethod psiMethod) {
-        for (MethodFilter methodFilter : _filters) {
-            if (!methodFilter.allow(psiMethod)) {
-                return false;
-            }
-        }
-        return true;
+    public MethodFilter firstRejected(PsiMethod method) {
+        for (MethodFilter filter : _filters) if (!filter.allow(method)) return filter;
+        return null;
     }
 
+    @Override public boolean allow(PsiMethod method) {
+        return firstRejected(method) == null;
+    }
 }

@@ -1,5 +1,13 @@
 # SequenceDiagram Changelog
 
+## 1.5.2 Legacy for IDEA 2024.2.1 (2026-12-15)
+
+- 按调用位置和接收变量识别接口实现，分开处理手动选择和自动推断。恢复每个分支、匿名类和 Lambda 的父调用，区分同签名回调。
+- 修复重复调用跳转、链式调用重复访问及包名前缀误排。默认只过滤简单字段访问器，保留旧模式。
+- ReGenerate 同步最新设置，保留图内手动策略。增加深度、过滤、回环和实现匹配统计。
+- PlantUML 使用当前图快照。加入空结果保护、临时文件与原子替换，透传取消。将生成布局、PNG 渲染等移至后台，超大图片支持缩放和分块。
+- 增加 11 项审查用例、8 项修复回归测试和两项可选成品压力测试。保持 Legacy 插件 ID 与原有配置存储。
+
 ## 1.5.1 Legacy for IDEA 2024.2.1 (2026-12-15)
 
 - Based on Vanco/SequencePlugin f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78. Unofficial Apache-2.0 port.

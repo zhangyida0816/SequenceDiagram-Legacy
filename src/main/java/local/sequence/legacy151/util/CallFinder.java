@@ -2,11 +2,10 @@
 package local.sequence.legacy151.util;
 
 import com.intellij.psi.*;
-import java.util.ArrayDeque;
 import local.sequence.legacy151.generator.filters.MethodFilter;
 
 public class CallFinder extends JavaElementVisitor {
-    private final ArrayDeque<PsiCallExpression> _exprStack = new ArrayDeque<>();
+
 
     private int _callsLeft;
     private final MethodFilter _methodFilter;
@@ -33,36 +32,15 @@ public class CallFinder extends JavaElementVisitor {
         return _psiElement;
     }
 
-    public void visitCallExpression(PsiCallExpression callExpression) {
-        if (!(MyPsiUtil.isComplexCall(callExpression) || MyPsiUtil.isPipeline(callExpression))) {
-            PsiMethod psiMethod = callExpression.resolveMethod();
-            if (checkCurrentPsiElement(psiMethod, callExpression)) return;
-        } else {
-            _exprStack.push(callExpression);
+    @Override public void visitCallExpression(PsiCallExpression call) {
+        call.acceptChildren(this);
+        if (found) return;
+        PsiMethod target = call.resolveMethod();
+        if (target == null || !_methodFilter.allow(target)) return;
+        _callsLeft--;
+        if (_psiMethod.isEquivalentTo(target)) {
+            if (_psiElement == null || _callsLeft == 0) _psiElement = call;
+            found = _callsLeft == 0;
         }
-        super.visitCallExpression(callExpression);
-        if (!found && !_exprStack.isEmpty() && (MyPsiUtil.isPipeline(callExpression) || MyPsiUtil.isComplexCall(callExpression))) {
-            PsiCallExpression pop = _exprStack.pop();
-            checkCurrentPsiElement(pop.resolveMethod(), pop);
-        }
-    }
-
-    private boolean checkCurrentPsiElement(PsiMethod psiMethod, PsiElement psiElement) {
-//        System.out.println("==> check " + _psiMethod.getName() + " with " + psiElement.getText() + "...");
-        if (psiMethod == null)
-            return false;
-        if (_methodFilter.allow(psiMethod)) {
-            _callsLeft--;
-            if (psiMethod == _psiMethod) {
-                System.out.println("found");
-                _psiElement = psiElement;
-                found = true;
-            }
-
-            if (_callsLeft == 0 && !found) {
-                _psiElement = psiElement;
-            }
-        }
-        return found;
     }
 }

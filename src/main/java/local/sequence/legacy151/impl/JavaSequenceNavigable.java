@@ -8,10 +8,7 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.*;
-import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.psi.search.searches.AllClassesSearch;
 import com.intellij.psi.search.searches.DefinitionsScopedSearch;
-import com.intellij.util.Query;
 import local.sequence.legacy151.SequenceNavigable;
 import local.sequence.legacy151.generator.filters.CompositeMethodFilter;
 import local.sequence.legacy151.generator.filters.MethodFilter;
@@ -28,8 +25,7 @@ public class JavaSequenceNavigable implements SequenceNavigable {
     }
 
     public void openClassInEditor(final String className) {
-        Query<PsiClass> search = AllClassesSearch.search(GlobalSearchScope.projectScope(_project), _project, className::endsWith);
-        PsiClass psiClass = search.findFirst();
+        PsiClass psiClass = MyPsiUtil.findPsiClass(getPsiManager(), className);
         if (psiClass == null)
             return;
         openInEditor(psiClass, psiClass);
@@ -191,12 +187,23 @@ public class JavaSequenceNavigable implements SequenceNavigable {
         return PsiManager.getInstance(_project);
     }
 
+    public boolean openSite(PsiElement site) {
+        if (site == null || !site.isValid() || site.getContainingFile() == null) return false;
+        var file = site.getContainingFile().getVirtualFile();
+        if (file == null) return false;
+        openAt(file, findBestOffset(site));
+        return true;
+    }
+
     private void openInEditor(PsiClass psiClass, PsiElement psiElement) {
         if (psiClass == null || psiElement == null) return;
         VirtualFile virtualFile = MyPsiUtil.findVirtualFile(psiClass);
         if (virtualFile == null)
             return;
-        final int offset = findBestOffset(psiElement);
+        openAt(virtualFile, findBestOffset(psiElement));
+    }
+
+    private void openAt(VirtualFile virtualFile, int offset) {
 
         com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() -> {
             if (!_project.isDisposed() && virtualFile.isValid()) {

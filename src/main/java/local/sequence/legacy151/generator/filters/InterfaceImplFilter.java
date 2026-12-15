@@ -1,7 +1,6 @@
 // Modified for the unofficial 1.5.1 port to IntelliJ IDEA 2024.2.1.
 package local.sequence.legacy151.generator.filters;
 
-import com.intellij.psi.PsiMethod;
 
 import java.util.HashMap;
 
@@ -9,7 +8,7 @@ import java.util.HashMap;
  * &copy; fanhuagang@gmail.com
  * Created by van on 17/10/2016.
  */
-public class InterfaceImplFilter implements MethodFilter {
+public class InterfaceImplFilter {
     private HashMap<String, MethodFilter> filters = new HashMap<>();
 
     public void clear() {
@@ -24,13 +23,7 @@ public class InterfaceImplFilter implements MethodFilter {
         return filters.get(key);
     }
 
-    @Override
-    public boolean allow(PsiMethod psiMethod) {
-        for (MethodFilter filter : filters.values()) {
-            if(filter.allow(psiMethod)) {
-                return true;
-            }
-        }
-        return false;
+    public void copyFrom(InterfaceImplFilter previous) {
+        filters.putAll(previous.filters);
     }
 }

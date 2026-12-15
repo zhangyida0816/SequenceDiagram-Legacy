@@ -14,10 +14,23 @@ public class LambdaExprDescription extends MethodDescription {
     private final String _enclosedMethodName;
     private final List<String> _enclosedMethodArgTypes;
 
-    public LambdaExprDescription(MethodDescription methodDescription, String returnType, List<String> argNames, List<String> argTypes) {
+    private final int sourceOffset;
+
+    public LambdaExprDescription(MethodDescription methodDescription, String returnType, List<String> argNames, List<String> argTypes, int sourceOffset) {
         super(methodDescription.getClassDescription(), new ArrayList<>(), Constants.Lambda_Invoke,returnType, argNames, argTypes);
+        this.sourceOffset = sourceOffset;
         this._enclosedMethodName = methodDescription.getMethodName();
         this._enclosedMethodArgTypes = methodDescription.getArgTypes();
+    }
+
+    @Override public boolean equals(Object other) {
+        return super.equals(other) && sourceOffset == ((LambdaExprDescription)other).sourceOffset
+                && _enclosedMethodName.equals(((LambdaExprDescription)other)._enclosedMethodName)
+                && _enclosedMethodArgTypes.equals(((LambdaExprDescription)other)._enclosedMethodArgTypes);
+    }
+
+    @Override public int hashCode() {
+        return java.util.Objects.hash(super.hashCode(), _enclosedMethodName, _enclosedMethodArgTypes, sourceOffset);
     }
 
     public String getEnclosedMethodName() {

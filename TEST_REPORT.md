@@ -1,34 +1,39 @@
-# Legacy 1.5.1 编译及兼容性测试
+# SequenceDiagram Legacy 1.5.2 验证报告
 
-2026-12-15，Windows 11，目标 IntelliJ IDEA Community 2024.2.1，Build IC-242.21829.142。完整上游克隆中的 origin/v1.3.x 对应 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78，构建脚本确认 1.5.1。独立本地兼容分支 legacy/idea-242。未修改已有商业插件或用户 IDEA 配置。
+2026-12-15 在 Windows 11 上完成。目标为 IntelliJ IDEA Community 2024.2.1，IC-242.21829.142。交付包为 SequenceDiagram-Legacy-1.5.2-IDEA2024.2.zip。
 
-## 发行包
+- 官方 Vanco/SequencePlugin 的 v1.3.x 分支提交 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78，原项目版本 1.5.1，许可 Apache-2.0。按后续指定使用 1.5.1 基线，未混入后来的 AGPL 版本。
+- 审查基线 f0120ebf16756c48e4a4d6f7b78a3a0cc0a7628b，修复分支 legacy/idea-242-1.5.2。发行目录 COMMITS.txt 首行是修复提交，CHANGED_FILES.txt 列出相对基线的全部修改。
+- 成品 SHA-256 为 B4466A610B8B5416DEBCBD0B28562763E2013BC83CEB9B1CD6A8AACDEA37F651。ZIP、JAR 的 CRC 正常，沙箱加载的 JAR 与 ZIP 内的文件逐字节相同。描述符 ID 为 local.sequence.legacy151，版本 1.5.2，范围 242 至 242.*。JAR 包含 LICENSE、LICENSE-APACHE-2.0.txt 和 NOTICE.txt，类文件主版本为 65。
 
-SequenceDiagram-Legacy-1.5.1-IDEA2024.2.zip，244773 字节。SHA-256 为 0668c8a59931a4c1e7de7c029868ae9cb22fac057a7b10703c6fe785497518d2。ZIP 和唯一的插件 JAR 通过 CRC 校验，含 151 个 class，SequencePanel 字节码版本 65。已核实描述文件 local.sequence.legacy151、1.5.1、242 至 242.* 和三项许可/署名文件。沙箱 JAR 与 ZIP 内文件逐字节相同。
+## 构建和实际运行
 
-构建使用进程级 Temurin 21.0.12、Gradle 8.10.2、IntelliJ Platform Gradle Plugin 2.2.1。先执行 clean test buildPlugin verifyPlugin，再更新快捷键和欢迎页并执行 test buildPlugin verifyPlugin，最后修复 UI 线程问题后执行 buildPlugin test verifyPlugin --continue。使用本地官方 SDK 和 --offline。命令见 BUILD.md。原版编译遇到 Markdown API 变更，首轮 Verifier 提示旧重载废弃，已改用 TagRenderer。Swing 表单执行 instrumentCode。
-
-## 测试覆盖
-
-| 场景 | 检查内容 |
+| 验证 | 结果 |
 | --- | --- |
-| Java 8 | 系统已有 Corretto 1.8.0_514 的 javac 和 java 编译运行 sample-java8，输出 Java 8 OK。IDEA Java PSI 测试使用 JAVA_8 描述符。 |
-| 普通深链 | step0 到 step12，参数 1、5、10 分别到 step1、step5、step10。 |
-| 接口深链 | deep 串联九个单实现接口。深度 1、5、10 分别产生 2、10、20 个方法节点（含入口）。10 层达到 Impl9 → Worker.leaf。实测输出见 evidence/sample-output/deep-10.puml 与 deep.png。 |
-| 多实现 | Smart interface 开启时局部变量初始化定位 Blue，另测显式指定 Blue。不能由此推断框架注入场景一定能判断实现类。 |
-| Lambda 与循环 | 检查 lambda 内部调用可见，直接及双方法递归能终止。 |
-| 同级调用 | 同一方法内连续 600 次调用，含入口共 601 节点。最终 Gradle 测试生成及文本计数 1148 ms。非 GUI 渲染耗时。 |
-| 导航、设置和导出 | 检查 PSI 调用点偏移，动作注册、欢迎页、设置表单创建与重置。生成并保存 .sdt、重新载入、绘制 PNG 后用 ImageIO 回读。按旧版文件格式验证结尾换行。检查 PlantUML 文本并输出示例，未调用外部渲染工具。 |
+| Temurin 21、Gradle 8.10.2、IntelliJ Platform Gradle Plugin 2.2.1、指定本机 IC SDK | 离线执行 clean、buildPlugin、test、verifyPlugin 成功，19 个任务执行，3 分 28 秒 |
+| Plugin Verifier 1.384 | IC-242.21829.142 返回 Compatible |
+| Gradle 测试 | LegacyTest 8、ReviewTest 11、RepairTest 8 均通过，无跳过。旧 1.5.1 审查中失败的 8 项本次全部通过 |
+| 独立成品测试 | Test-Zip.ps1 用 JBR 21.0.3 从解压的成品加载插件，仅编译测试代码。27/27 通过，16.593 秒。追加 -Stress 后重新运行，共 29/29 通过，58.237 秒，两个数字有重叠 |
+| Java 8 工程 | 用 Corretto 1.8.0_514 的 javac 和 java 编译、运行独立示例，输出 Java 8 OK。IDE 测试使用 Java 8 PSI，开发 JDK 不改变业务项目配置 |
+| 真实图形界面 | 将 ZIP 解压到隔离的 IDEA 插件目录，沿用 Legacy 1.5.1 配置。与 Community 1.0.0 同时加载。IDE 启动，打开 Java 8 示例并在 step0 生成图，工具窗口正常。原深度 10 保留，末端 step10，11 个节点。设置改为 9 后，同一标签 ReGenerate 显示 step9，10 个节点。双击 step9 文字定位到 step8 中第 35 行。IDE 正常退出 |
 
+## 审查问题与回归结果
 
-## 最终结果
+| 场景 | 结果和证据 |
+| --- | --- |
+| 同一接口多个实例、赋值变化、手动覆盖 | dispatch.puml 分别指向 Red.redLeaf、Blue.blueLeaf，manual.puml 只选择 Red。局部重新赋值、字段和构造器直接初始化测试通过 |
+| 两个接口共享候选类、回调和链式调用 | branches.puml 的 A 选 Both、B 选 Other。lambdas.puml 保留 one、two，anonymous.puml 的 after 回到外层。pipeline.puml 中 first 只出现一次 |
+| 过滤与导航 | 排除 demo.order 及其子包后仍保留 demo.ordering。第二次 send(2) 的序号查找和 PSI 指针均正确。默认保留 getTotal 内的 calculate。getter-default.puml 专门演示旧版全过滤，getter-included.puml 为不过滤，当前默认行为由 testDirectAccessors 验证 |
+| 快照与刷新 | 对照 panel.sdt、export.puml，导出没有额外加入 Blue。刷新读取新深度并保留手选实现和当前图的排除项。测试覆盖 .sdt 保存、读取及 PNG、PlantUML 导出 |
+| 递归与规模 | 1、5、10 层，九段单实现接口链，自递归及互递归通过。600 个平级调用加入口共 601 个节点，首次成品测试该项 361 毫秒。另有 1001 次直接调用及两处分支，全部 1003 个 leaf 均存在。没有按节点总数截断 |
+| 超大 PNG | 240 个类的图为 23091 × 12120，原图像素需 1119451680 字节。原尺寸单张在分配前拒绝并保留原文件。缩放图 6786 × 3562 可正常解码。72 个分块逐张读取后共 279862920 像素，与原尺寸相符。未逐像素比对视觉内容 |
+| 写入失败与取消 | 对空内容、模拟写入异常、写入临时文件后抛出 ProcessCanceledException 分别检查原文件，均保持原内容。最后一种验证异常透传和文件保护，没有在 GUI 中点击取消 |
 
-- Gradle BUILD SUCCESSFUL。8 项测试通过，无跳过。Plugin Verifier 1.384 对 IC-242.21829.142 的最终结论为 **Compatible**，未报告废弃 API。增量 instrumentCode 提示未找到本轮未改动的绑定类，已直接检查成品中 SequenceSettingsComponent.class 含 $$$setupUI$$$，并在 ZIP 测试中创建和重置了表单。
-- 在网络受限沙箱使用 Test-Zip.ps1 和 JetBrains Runtime 对最终 ZIP 重跑，8 项通过，耗时 29.313 秒。同级调用 601 节点生成与文本计数 2257 ms。测试仅对该进程配置不可用的 HTTP/HTTPS 代理，未物理断网。插件无授权或云端分析依赖。
-- 通过 runIde -x prepareSandbox 在隔离测试环境加载手动解压的 ZIP，未操作用户的插件安装目录或安装向导。JBR 21.0.3，IDEA 2024.2.1，与 Community 1.0.0 同时加载，未发生重复注册。GUI 使用先前独立的 SequenceJava8 工程（Corretto 1.8、语言级别 JDK_1_8），其 Example.java 与单元测试样例不同。
-- 首轮 GUI 发现 Alt+Shift+S 被 Save Context 占用，改为 Ctrl+Alt+Shift+Q。后续发现索引查询在界面线程触发 SlowOperations，已将生成、实现查找和导航解析移至后台读操作。最终包在窗口内用新快捷键生成 Example.nested，显示 Outer、Bridge、Port、Only、Worker，双击 Bridge 执行条跳到第 63 行 enter 方法。打开扳手设置，确认默认 5，改为 10，从 step0 重新生成，最大化后可见 step10。正常退出，确认独立 XML 已记录 10。最终运行无该插件的 SlowOperations 或加载错误。
+发行目录 evidence 下包含构建摘录、成品测试日志、验证报告、GUI 日志摘录及 sample-output、review-output、stress-output 三组输出。复测步骤见 BUILD.md。
 
-## 边界和环境提示
+## 边界与风险
 
-- 复用的隔离沙箱启动时有内置 com.intellij.gradle 的 GradleJvmSupportMatrix 异常（IllegalArgumentException: 25），在本次安装前已有。另有 Kotlin 注册表键重复、java.awt.Color 序列化警告，未逐项测自定义配色持久化。未修改内置插件。IDE 自身仍可能检查更新。
-- 实测仅覆盖上述 Community 构建，未测试 Ultimate、Marketplace 商业版共存、Kotlin 或 K2，未逐项操作所有导出对话框、鸟瞰和右键菜单。Kotlin 插件须启用并使用 K1。未接触用户业务代码或与其 2019 环境逐节点对照。源码和样例未发现统一节点总量限制，超大图仍受内存、索引、项目依赖、过滤及旧版静态解析能力影响。
+- 运行逻辑在本机执行，无远程授权或在线分析。测试使用离线 Gradle 和成品测试进程的不可用 HTTP/HTTPS 代理，未物理断网或抓包。GUI 测试用隔离目录解压安装，未在用户日常 IDE 中执行从磁盘安装，也未与商业版同启。若旧 Community 与其他插件已冲突，需另行禁用旧 Community。
+- GUI 日志有内置 com.intellij.gradle 的 GradleJvmSupportMatrix 初始化异常（IllegalArgumentException 25）及序列化警告。启动、生成和导航仍完成，未发现本插件重复注册或加载异常。未针对该内置组件作改动。
+- 验证限于 IC 2024.2.1 和 Java 示例，未覆盖 Ultimate、Kotlin 生成、用户业务工程、2019 同源码对照及所有文件选择对话框。需要内置 Java 和 Kotlin K1。Legacy 1.5.1 原有格式不含 SVG、JPEG、TIFF、Mermaid。
+- 多实现无法静态确定时保留接口并报告歧义。代理、注入、反射等情况仍可能缺少运行时调用。超宽调用树仍消耗时间和内存，后台任务有可取消进度，不能保证任何规模都不卡顿。文件系统不支持原子替换时，导出可能失败，建议选择本地磁盘。

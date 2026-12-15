@@ -62,13 +62,9 @@ public class Model {
 
     public boolean writeToFile(File f) {
         try {
-            PrintWriter out = new PrintWriter(new BufferedWriter(new FileWriter(f)));
-            BufferedReader br = new BufferedReader(new StringReader(getText()));
-            String s;
-            while((s = br.readLine()) != null) {
-                out.println(s);
-            }
-            out.close();
+            String text = getText().stripTrailing();
+            if (text.isEmpty()) return false;
+            SafeFiles.writeText(f.toPath(), text + System.lineSeparator());
             setFile(f);
             setModified(false);
             return true;

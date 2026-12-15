@@ -59,7 +59,7 @@ public class PreviewPanel extends JPanel {
         g2.fillRect(0, 0, getWidth(), getHeight());
         AffineTransform at = AffineTransform.getScaleInstance(_xScale, _yScale);
         g2.setTransform(at);
-        _display.paintComponentWithHeader(g2);
+        try { _display.paintComponentWithHeader(g2); } finally { g2.dispose(); }
     }
 
     private void moveViewport(MouseEvent e) {

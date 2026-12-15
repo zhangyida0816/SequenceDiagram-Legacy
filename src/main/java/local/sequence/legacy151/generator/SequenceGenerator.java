@@ -1,12 +1,11 @@
 // Modified for the unofficial 1.5.1 port to IntelliJ IDEA 2024.2.1.
 package local.sequence.legacy151.generator;
 
-import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.psi.*;
 import com.intellij.psi.search.searches.DefinitionsScopedSearch;
-import java.util.ArrayDeque;
+import com.intellij.openapi.progress.ProgressManager;
+import local.sequence.legacy151.generator.filters.MethodFilter;
 import local.sequence.legacy151.diagram.Info;
-import local.sequence.legacy151.generator.filters.ImplementClassFilter;
 import local.sequence.legacy151.util.MyPsiUtil;
 
 import java.util.ArrayList;
@@ -15,175 +14,142 @@ import java.util.List;
 import java.util.Objects;
 
 public class SequenceGenerator extends JavaElementVisitor implements IGenerator {
-    private final ArrayDeque<PsiCallExpression> _exprStack = new ArrayDeque<>();
-    private final ArrayDeque<CallStack> _callStack = new ArrayDeque<>();
-    private static final Logger LOGGER = Logger.getInstance(SequenceGenerator.class.getName());
-
-    private final ImplementationFinder implementationFinder = new ImplementationFinder();
     private CallStack topStack;
     private CallStack currentStack;
     private int depth;
     private final SequenceParams params;
+    private final AnalysisStats stats = new AnalysisStats();
+    private final ReceiverResolver receivers = new ReceiverResolver();
 
     public SequenceGenerator(SequenceParams params) {
         this.params = params;
     }
 
+    public AnalysisStats stats() { return stats; }
+
     @Override
-    public CallStack generate(PsiElement psiElement) {
-        return generate((PsiMethod) psiElement);
+    public CallStack generate(PsiElement element) {
+        return generate((PsiMethod) element);
     }
 
-    public CallStack generate(PsiMethod psiMethod) {
-        PsiClass containingClass = psiMethod.getContainingClass();
-        if (containingClass == null) {
-            containingClass = (PsiClass) psiMethod.getParent().getContext();
-        }
-
-        if (containingClass == null) {
-            return topStack;
-        }
-
-        // follow implementation
-        if (MyPsiUtil.isAbstract(containingClass)) {
-            psiMethod.accept(this);
-            PsiElement[] psiElements = DefinitionsScopedSearch.search(psiMethod).toArray(PsiElement.EMPTY_ARRAY);
-            if (psiElements.length == 1) {
-                methodAccept(psiElements[0]);
-            } else {
-                for (PsiElement psiElement : psiElements) {
-                    if (psiElement instanceof PsiMethod) {
-                        if (alreadyInStack((PsiMethod) psiElement)) continue;
-
-                        if (/*!params.isSmartInterface() && */params.getInterfaceImplFilter().allow((PsiMethod) psiElement))
-                            methodAccept(psiElement);
-                    }
-                }
-            }
-        } else {
-            // resolve variable initializer
-            if (params.isSmartInterface() && !MyPsiUtil.isExternal(containingClass)){
-                containingClass.accept(implementationFinder);
-            }
-
-            psiMethod.accept(this);
-        }
+    public CallStack generate(PsiMethod method) {
+        expand(method, null, false);
         return topStack;
     }
 
-    private boolean alreadyInStack(PsiMethod psiMethod) {
-        MethodDescription method = createMethod(psiMethod);
-        return currentStack.isRecursive(method);
-    }
-
-    private void methodAccept(PsiElement psiElement) {
-        if (psiElement instanceof PsiMethod) {
-            PsiMethod method = (PsiMethod) psiElement;
-            if (params.getMethodFilter().allow(method)) {
-                PsiClass containingClass = (method).getContainingClass();
-                if (params.isSmartInterface() && containingClass != null && !MyPsiUtil.isExternal(containingClass))
-                    containingClass.accept(implementationFinder);
-                method.accept(this);
-            }
-        }
-    }
-
-    public void visitElement(PsiElement psiElement) {
-        psiElement.acceptChildren(this);
-    }
-
-    public void visitMethod(PsiMethod psiMethod) {
-        MethodDescription method = createMethod(psiMethod);
-        if (makeMethodCallExceptCurrentStackIsRecursive(method)) return;
-        super.visitMethod(psiMethod);
-    }
-
-    @Override
-    public void visitCallExpression(PsiCallExpression callExpression) {
-        com.intellij.openapi.progress.ProgressManager.checkCanceled();
-        if (MyPsiUtil.isPipeline(callExpression)) {
-            _exprStack.push(callExpression);
-            _callStack.push(currentStack);
-
-            callExpression.getFirstChild().acceptChildren(this);
-
-            if (!_exprStack.isEmpty()) {
-                CallStack old = currentStack;
-                PsiCallExpression pop = _exprStack.pop();
-                currentStack = _callStack.pop();
-                findAbstractImplFilter(pop, pop.resolveMethod());
-                methodCall(pop.resolveMethod());
-                currentStack = old;
-            }
-            super.visitCallExpression(callExpression);
-        } else if (MyPsiUtil.isComplexCall(callExpression)) {
-            _exprStack.push(callExpression);
-            _callStack.push(currentStack);
-            super.visitCallExpression(callExpression);
-            if (!_exprStack.isEmpty()) {
-                CallStack old = currentStack;
-                PsiCallExpression pop = _exprStack.pop();
-                currentStack = _callStack.pop();
-                findAbstractImplFilter(pop, pop.resolveMethod());
-                methodCall(pop.resolveMethod());
-                currentStack = old;
-            }
-        } else {
-            PsiMethod psiMethod = callExpression.resolveMethod();
-            findAbstractImplFilter(callExpression, psiMethod);
-            methodCall(psiMethod);
-            super.visitCallExpression(callExpression);
-        }
-    }
-
-    /**
-     * If the psiMethod's containing class is Interface or abstract, then try to find it's implement class.
-     *
-     * @param callExpression expression
-     * @param psiMethod method
-     */
-    private void findAbstractImplFilter(PsiCallExpression callExpression, PsiMethod psiMethod) {
+    // Only a call expression spends a depth level. Entering an implementation
+    // or a callback must restore the caller even on cancellation or early exit.
+    private void expand(PsiMethod method, PsiCallExpression site, boolean implementation) {
+        ProgressManager.checkCanceled();
+        CallStack parent = currentStack;
         try {
-            PsiClass containingClass = psiMethod.getContainingClass();
-            if (MyPsiUtil.isAbstract(containingClass)) {
-                String type = containingClass.getQualifiedName();
-                if (type == null) return;
-
-                PsiMethodCallExpression psiMethodCallExpression = (PsiMethodCallExpression) callExpression;
-                PsiExpression qualifierExpression = psiMethodCallExpression.getMethodExpression().getQualifierExpression();
-
-                if (qualifierExpression == null) return;
-
-                PsiType psiType = qualifierExpression.getType();
-
-                if (psiType == null) return;
-
-                String impl = psiType.getCanonicalText();
-
-                if (!impl.startsWith(type))
-                    params.getInterfaceImplFilter().put(type, new ImplementClassFilter(impl));
+            if (!enter(createMethod(method), site == null ? method : site)) return;
+            method.acceptChildren(this);
+            PsiClass owner = method.getContainingClass();
+            if (!implementation && MyPsiUtil.isAbstract(owner) && !method.isConstructor()
+                    && !method.hasModifierProperty(PsiModifier.STATIC)) {
+                followImplementations(method, owner, site);
             }
-        } catch (com.intellij.openapi.progress.ProcessCanceledException canceled) {
-            throw canceled;
-        } catch (Exception e) {
-            //ignore
+        } finally {
+            currentStack = parent;
         }
     }
 
-    private void methodCall(PsiMethod psiMethod) {
-        if (psiMethod == null) return;
-        if (!params.getMethodFilter().allow(psiMethod)) return;
+    private void followImplementations(PsiMethod method, PsiClass owner, PsiCallExpression site) {
+        stats.interfaces++;
+        MethodFilter manual = params.getInterfaceImplFilter().get(owner.getQualifiedName());
+        PsiClass target = manual == null ? receivers.resolve(site, params.isSmartInterface()) : null;
+        List<PsiMethod> choices = new ArrayList<>();
+        for (PsiElement element : DefinitionsScopedSearch.search(method)) {
+            ProgressManager.checkCanceled();
+            if (!(element instanceof PsiMethod candidate) || candidate.hasModifierProperty(PsiModifier.ABSTRACT)) continue;
+            if (manual != null && !manual.allow(candidate)) continue;
+            choices.add(candidate);
+        }
+        if (manual == null && target != null) {
+            PsiMethod actual = target.findMethodBySignature(method, true);
+            if (actual != null && !actual.hasModifierProperty(PsiModifier.ABSTRACT)
+                    && !actual.isEquivalentTo(method)) {
+                choices = List.of(actual);
+            } else {
+                choices.removeIf(m -> !target.isEquivalentTo(m.getContainingClass()));
+            }
+        }
+        if (choices.isEmpty()) {
+            stats.noMatch++;
+            return;
+        }
+        if (choices.size() > 1 && manual == null) {
+            stats.ambiguous++;
+            return;
+        }
+        stats.resolved++;
+        for (PsiMethod selected : choices) {
+            if (allowed(selected)) expand(selected, null, true);
+        }
+    }
 
-        if (depth < params.getMaxDepth() - 1) {
-            CallStack oldStack = currentStack;
-            depth++;
-            LOGGER.debug("+ depth = " + depth + " method = " + psiMethod.getName());
-            generate(psiMethod);
+    @Override public void visitElement(PsiElement element) {
+        element.acceptChildren(this);
+    }
+
+    @Override public void visitMethod(PsiMethod nested) {
+        // Local and anonymous class declarations have their own scope.
+        if (allowed(nested)) expand(nested, null, true);
+    }
+
+    @Override public void visitReferenceExpression(PsiReferenceExpression reference) {
+        reference.acceptChildren(this);
+    }
+
+    @Override public void visitCallExpression(PsiCallExpression call) {
+        ProgressManager.checkCanceled();
+        // Visit qualifiers and arguments exactly once, before their enclosing call.
+        call.acceptChildren(this);
+        PsiMethod method = call.resolveMethod();
+        if (method == null) {
+            if (!(call instanceof PsiNewExpression n && n.getArrayDimensions().length > 0)) stats.unresolved++;
+            return;
+        }
+        if (!allowed(method)) return;
+        if (depth >= params.getMaxDepth() - 1) {
+            stats.limit++;
+            currentStack.methodCall(createMethod(method)).remember(call);
+            stats.nodes++;
+            return;
+        }
+        depth++;
+        try {
+            expand(method, call, false);
+        } finally {
             depth--;
-            LOGGER.debug("- depth = " + depth + " method = " + psiMethod.getName());
-            currentStack = oldStack;
-        } else
-            currentStack.methodCall(createMethod(psiMethod));
+        }
+    }
+
+    private boolean allowed(PsiMethod method) {
+        MethodFilter blocked = params.getMethodFilter().firstRejected(method);
+        if (blocked == null) return true;
+        stats.filtered(blocked);
+        return false;
+    }
+
+    private boolean enter(MethodDescription method, PsiElement source) {
+        if (currentStack == null) {
+            currentStack = topStack = new CallStack(method);
+        } else {
+            if (params.isNotAllowRecursion() && currentStack.isRecursive(method)) {
+                stats.cycles++;
+                return false;
+            }
+            currentStack = currentStack.methodCall(method);
+        }
+        currentStack.remember(source);
+        stats.nodes++;
+        if ((stats.nodes & 63) == 0) {
+            var indicator = ProgressManager.getInstance().getProgressIndicator();
+            if (indicator != null) indicator.setText2("Analyzing call " + stats.nodes);
+        }
+        return true;
     }
 
     private MethodDescription createMethod(PsiMethod psiMethod) {
@@ -246,66 +212,13 @@ public class SequenceGenerator extends JavaElementVisitor implements IGenerator 
         return attributes;
     }
 
-    @Override
-    public void visitLocalVariable(PsiLocalVariable variable) {
-        PsiJavaCodeReferenceElement referenceElement = variable.getTypeElement().getInnermostComponentReferenceElement();
-
-        variableImplementationFinder(referenceElement, variable.getType(), variable.getInitializer());
-
-        super.visitLocalVariable(variable);
-    }
-
-    private void variableImplementationFinder(PsiJavaCodeReferenceElement referenceElement, PsiType psiType, PsiExpression initializer) {
-        if (referenceElement != null) {
-            PsiClass psiClass = (PsiClass) referenceElement.resolve();
-
-            if (MyPsiUtil.isAbstract(psiClass)) {
-                String type = psiType.getCanonicalText();
-                if (initializer instanceof PsiNewExpression) {
-                    PsiType initializerType = initializer.getType();
-                    if (initializerType != null) {
-                        String impl = initializerType.getCanonicalText();
-                        if (!type.equals(impl)) {
-                            params.getInterfaceImplFilter().put(type, new ImplementClassFilter(impl));
-                        }
-                    }
-
-                }
-            }
+    @Override public void visitLambdaExpression(PsiLambdaExpression expression) {
+        CallStack parent = currentStack;
+        try {
+            if (enter(createMethod(expression), expression)) expression.acceptChildren(this);
+        } finally {
+            currentStack = parent;
         }
-    }
-
-    @Override
-    public void visitAssignmentExpression(PsiAssignmentExpression expression) {
-        PsiExpression re = expression.getRExpression();
-        if (params.isSmartInterface() && re instanceof PsiNewExpression) {
-            String face = Objects.requireNonNull(expression.getType()).getCanonicalText();
-            PsiType psiType = Objects.requireNonNull(expression.getRExpression()).getType();
-            String impl = Objects.requireNonNull(psiType).getCanonicalText();
-
-            params.getInterfaceImplFilter().put(face, new ImplementClassFilter(impl));
-
-        }
-        super.visitAssignmentExpression(expression);
-    }
-
-    @Override
-    public void visitLambdaExpression(PsiLambdaExpression expression) {
-        MethodDescription method = createMethod(expression);
-        if (makeMethodCallExceptCurrentStackIsRecursive(method)) return;
-        super.visitLambdaExpression(expression);
-    }
-
-    private boolean makeMethodCallExceptCurrentStackIsRecursive(MethodDescription method) {
-        if (topStack == null) {
-            topStack = new CallStack(method);
-            currentStack = topStack;
-        } else {
-            if (params.isNotAllowRecursion() && currentStack.isRecursive(method))
-                return true;
-            currentStack = currentStack.methodCall(method);
-        }
-        return false;
     }
 
     private MethodDescription createMethod(PsiLambdaExpression expression) {
@@ -324,65 +237,8 @@ public class SequenceGenerator extends JavaElementVisitor implements IGenerator 
 
         MethodDescription enclosedMethod = createMethod(psiMethod);
 
-        return new LambdaExprDescription(enclosedMethod, returnType, paramPair.argNames, paramPair.argTypes);
-    }
-
-    @Override
-    public void visitInstanceOfExpression(PsiInstanceOfExpression expression) {
-        super.visitInstanceOfExpression(expression);
-    }
-
-    private class ImplementationFinder extends JavaElementVisitor {
-
-        @Override
-        public void visitClass(PsiClass aClass) {
-            for (PsiClass psiClass : aClass.getSupers()) {
-                if (!MyPsiUtil.isExternal(psiClass))
-                    psiClass.accept(this);
-            }
-
-            if (!MyPsiUtil.isAbstract(aClass) && !MyPsiUtil.isExternal(aClass)) {
-                super.visitClass(aClass);
-            }
-        }
-
-        @Override
-        public void visitField(PsiField field) {
-            PsiTypeElement typeElement = field.getTypeElement();
-            if (typeElement != null) {
-                PsiJavaCodeReferenceElement referenceElement = typeElement.getInnermostComponentReferenceElement();
-                variableImplementationFinder(referenceElement, field.getType(), field.getInitializer());
-            }
-
-            super.visitField(field);
-        }
-
-        @Override
-        public void visitMethod(PsiMethod method) {
-            // only constructor
-            PsiClass containingClass = method.getContainingClass();
-            if (containingClass != null && method.getName().equals(containingClass.getName())) {
-                super.visitMethod(method);
-            }
-        }
-
-        @Override
-        public void visitAssignmentExpression(PsiAssignmentExpression expression) {
-            PsiExpression re = expression.getRExpression();
-            if (re instanceof PsiNewExpression) {
-                String face = Objects.requireNonNull(expression.getType()).getCanonicalText();
-                String impl = Objects.requireNonNull(expression.getRExpression().getType()).getCanonicalText();
-
-                params.getInterfaceImplFilter().put(face, new ImplementClassFilter(impl));
-
-            }
-            super.visitAssignmentExpression(expression);
-        }
-
-        public void visitElement(PsiElement psiElement) {
-            psiElement.acceptChildren(this);
-        }
-
+        return new LambdaExprDescription(enclosedMethod, returnType, paramPair.argNames, paramPair.argTypes,
+                expression.getTextOffset());
     }
 
     private static class ParamPair {

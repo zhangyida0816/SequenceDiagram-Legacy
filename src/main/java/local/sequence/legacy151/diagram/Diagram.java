@@ -87,6 +87,7 @@ public class Diagram {
 
         int maxX = 200;
         for(int i = 0; i < _objectLifeLines.size(); ++i) {
+            com.intellij.openapi.progress.ProgressManager.checkCanceled();
             DisplayObject obj = _objectLifeLines.get(i);
             if(LOGGER.isDebugEnabled())
                 LOGGER.debug("Laying out " + obj);
@@ -126,6 +127,7 @@ public class Diagram {
         else
             y += (_objectLifeLines.get(0)).getHeight();
         for (DisplayLink link : _links) {
+            com.intellij.openapi.progress.ProgressManager.checkCanceled();
             link.setY(y);
             link.initTwo();
             y += link.getTextHeight() + link.getLinkHeight();

@@ -3,12 +3,13 @@ package local.sequence.legacy151;
 
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.*;
-import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.ThrowableComputable;
 import java.util.function.Supplier;
-import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.progress.ProcessCanceledException;
+import local.sequence.legacy151.impl.JavaSequenceNavigable;
+import java.io.IOException;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
 import com.intellij.ui.components.JBScrollBar;
@@ -32,12 +33,13 @@ import java.util.List;
 import java.util.Objects;
 
 public class SequencePanel extends JPanel {
-    private static final Logger LOGGER = Logger.getInstance(SequencePanel.class.getName());
 
     private final Display _display;
     private final Model _model;
     private final SequenceNavigable navigable;
-    private final SequenceParams _sequenceParams;
+    private SequenceParams _sequenceParams;
+    private CallStack snapshot;
+    private final JLabel summary = new JLabel();
     private PsiElement psiElement;
     private String _titleName;
     private final JScrollPane _jScrollPane;
@@ -84,6 +86,9 @@ public class SequencePanel extends JPanel {
         _jScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
         _jScrollPane.setCorner(JScrollPane.LOWER_RIGHT_CORNER, birdViewButton);
         add(_jScrollPane, BorderLayout.CENTER);
+        summary.setBorder(com.intellij.util.ui.JBUI.Borders.empty(3, 8));
+        summary.setVisible(false);
+        add(summary, BorderLayout.SOUTH);
 
     }
 
@@ -91,45 +96,49 @@ public class SequencePanel extends JPanel {
         return _model;
     }
 
-    private void generate(String query) {
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("sequence = " + query);
-        }
-        _model.setText(query, this);
-        _display.invalidate();
-    }
-
-    // Keep the 1.5.1 traversal synchronous for its callers, but resolve PSI on a worker.
-    private <T> T readDiagram(Supplier<T> query) {
+    private <T> T background(Supplier<T> query) {
         return ProgressManager.getInstance().runProcessWithProgressSynchronously(
-                (ThrowableComputable<T, RuntimeException>) () -> ReadAction.compute(query::get),
+                (ThrowableComputable<T, RuntimeException>) query::get,
                 SequenceService.PLUGIN_NAME, true, psiElement == null ? null : psiElement.getProject());
     }
 
-    public void generate() {
-        if (psiElement == null || !psiElement.isValid() || !(psiElement instanceof PsiMethod || psiElement instanceof KtFunction)) {
-            psiElement = null;
-            return;
-        }
-        IGenerator generator = GeneratorFactory.createGenerator(psiElement.getLanguage(), _sequenceParams);
+    private <T> T readDiagram(Supplier<T> query) {
+        return background(() -> ReadAction.compute(query::get));
+    }
 
-        final CallStack callStack = readDiagram(() -> psiElement.isValid() ? generator.generate(psiElement) : null);
-        if (callStack == null) return;
-        _titleName = callStack.getMethod().getTitleName();
-        generate(callStack.generateSequence());
+    private record Generated(CallStack tree, String text, Display.Prepared layout, AnalysisStats stats) {}
+
+    public void generate() { generate(_sequenceParams); }
+
+    public void regenerate() { generate(_sequenceParams.refreshed()); }
+
+    private void generate(SequenceParams options) {
+        if (psiElement == null || !psiElement.isValid()
+                || !(psiElement instanceof PsiMethod || psiElement instanceof KtFunction)) return;
+        IGenerator generator = GeneratorFactory.createGenerator(psiElement.getLanguage(), options);
+        Generated result = background(() -> {
+            CallStack tree = ReadAction.compute(() -> psiElement.isValid() ? generator.generate(psiElement) : null);
+            if (tree == null) return null;
+            String text = tree.generateSequence();
+            return new Generated(tree, text, Display.prepare(text),
+                    generator instanceof SequenceGenerator java ? java.stats() : null);
+        });
+        if (result == null) return;
+        // Commit the model, navigation and export snapshot only after the worker succeeds.
+        _display.install(result.text(), result.layout());
+        _sequenceParams = options;
+        snapshot = result.tree();
+        _titleName = snapshot.getMethod().getTitleName();
+        if (result.stats() != null) {
+            summary.setText(result.stats().summary(options.getMaxDepth()));
+            summary.setToolTipText(result.stats().details());
+            summary.setVisible(true);
+        }
     }
 
     public String generatePuml() {
-        if (psiElement == null || !psiElement.isValid() || !(psiElement instanceof PsiMethod || psiElement instanceof KtFunction)) {
-            psiElement = null;
-            return "";
-        }
-
-        IGenerator generator = GeneratorFactory.createGenerator(psiElement.getLanguage(), _sequenceParams);
-
-        final CallStack callStack = readDiagram(() -> psiElement.isValid() ? generator.generate(psiElement) : null);
-
-        return callStack == null ? "" : callStack.generatePuml();
+        CallStack tree = snapshot;
+        return tree == null ? "" : background(tree::generatePuml);
     }
 
     private void showBirdView() {
@@ -160,6 +169,9 @@ public class SequencePanel extends JPanel {
             gotoMethod(displayMethod.getMethodInfo());
         } else if (screenObject instanceof DisplayLink) {
             DisplayLink displayLink = (DisplayLink) screenObject;
+            MethodInfo target = displayLink.getLink().getMethodInfo();
+            if (target != null && snapshot != null && navigable instanceof JavaSequenceNavigable java
+                    && java.openSite(snapshot.sourceAt(target.getNumbering().getName()))) return;
             gotoCall(displayLink.getLink().getCallerMethodInfo(),
                     displayLink.getLink().getMethodInfo());
         }
@@ -235,7 +247,7 @@ public class SequencePanel extends JPanel {
         }
 
         public void actionPerformed(@NotNull AnActionEvent anActionEvent) {
-            generate();
+            regenerate();
         }
 
         @Override
@@ -246,6 +258,35 @@ public class SequencePanel extends JPanel {
             Presentation presentation = e.getPresentation();
             presentation.setEnabled(psiElement != null);
         }
+    }
+
+    private boolean approve(File file) {
+        return !file.exists() || JOptionPane.showConfirmDialog(this, "Replace " + file.getName() + "?",
+                "Confirm overwrite", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+    }
+
+    private void exportImage(File file) throws IOException {
+        String text = _model.getText();
+        Color color = _display.getBackground();
+        PngExporter exporter = background(() -> new PngExporter(Display.prepare(text), color));
+        PngExporter.Mode choice = PngExporter.Mode.ORIGINAL;
+        if (!exporter.fits()) {
+            int answer = JOptionPane.showOptionDialog(this,
+                    "This image needs " + Math.ceilDiv(exporter.bytes(), 1L << 20) + " MiB for pixels alone.",
+                    "Large diagram", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+                    new String[]{"Scale to fit", "Full-size tiles (.zip)", "Cancel"}, "Full-size tiles (.zip)");
+            if (answer != 0 && answer != 1) return;
+            choice = answer == 0 ? PngExporter.Mode.FIT : PngExporter.Mode.TILES;
+        }
+        File target = choice == PngExporter.Mode.TILES
+                ? new File(file.getParentFile(), file.getName().replaceFirst("(?i)[.]png$", "") + "-tiles.zip") : file;
+        if (!approve(target)) return;
+        PngExporter.Mode selected = choice;
+        ProgressManager.getInstance().runProcessWithProgressSynchronously(
+                (ThrowableComputable<Void, IOException>) () -> {
+                    exporter.save(target.toPath(), selected);
+                    return null;
+                }, "Exporting " + target.getName(), true, psiElement == null ? null : psiElement.getProject());
     }
 
     private class ExportAction extends AnAction {
@@ -271,8 +312,10 @@ public class SequencePanel extends JPanel {
                     File selectedFile = fileChooser.getSelectedFile();
                     if (!selectedFile.getName().endsWith("png"))
                         selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".png");
-                    _display.saveImageToFile(selectedFile);
+                    exportImage(selectedFile);
                 }
+            } catch (ProcessCanceledException canceled) {
+                throw canceled;
             } catch (Exception e) {
                 e.printStackTrace();
                 JOptionPane.showMessageDialog(SequencePanel.this, e.getMessage(), "Exception", JOptionPane.ERROR_MESSAGE);
@@ -351,8 +394,10 @@ public class SequencePanel extends JPanel {
                     if (!selectedFile.getName().endsWith("sdt"))
                         selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".sdt");
 
-                    _model.writeToFile(selectedFile);
+                    if (approve(selectedFile) && !_model.writeToFile(selectedFile)) throw new IOException("Cannot save the diagram.");
                 }
+            } catch (ProcessCanceledException canceled) {
+                throw canceled;
             } catch (Exception e) {
                 e.printStackTrace();
                 JOptionPane.showMessageDialog(SequencePanel.this, e.getMessage(), "Exception", JOptionPane.ERROR_MESSAGE);
@@ -394,10 +439,13 @@ public class SequencePanel extends JPanel {
                     if (!selectedFile.getName().endsWith("puml"))
                         selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".puml");
 
+                    if (!approve(selectedFile)) return;
                     String uml = generatePuml();
 
-                    FileUtil.writeToFile(selectedFile, uml);
+                    SafeFiles.writeText(selectedFile.toPath(), uml);
                 }
+            } catch (ProcessCanceledException canceled) {
+                throw canceled;
             } catch (Exception e) {
                 e.printStackTrace();
                 JOptionPane.showMessageDialog(SequencePanel.this, e.getMessage(), "Exception", JOptionPane.ERROR_MESSAGE);
@@ -409,7 +457,7 @@ public class SequencePanel extends JPanel {
 
         @Override
         public void update(@NotNull AnActionEvent e) {
-            e.getPresentation().setEnabled(psiElement != null);
+            e.getPresentation().setEnabled(snapshot != null);
         }
     }
 
@@ -436,7 +484,7 @@ public class SequencePanel extends JPanel {
         }
 
         public void actionPerformed(@NotNull AnActionEvent anActionEvent) {
-            _sequenceParams.getMethodFilter().addFilter(new SingleClassFilter(_objectInfo.getFullName()));
+            _sequenceParams.exclude(new SingleClassFilter(_objectInfo.getFullName()));
             generate();
         }
     }
@@ -450,7 +498,7 @@ public class SequencePanel extends JPanel {
         }
 
         public void actionPerformed(@NotNull AnActionEvent anActionEvent) {
-            _sequenceParams.getMethodFilter().addFilter(new SingleMethodFilter(
+            _sequenceParams.exclude(new SingleMethodFilter(
                     _methodInfo.getObjectInfo().getFullName(),
                     _methodInfo.getRealName(),
                     _methodInfo.getArgTypes()
@@ -491,11 +539,12 @@ public class SequencePanel extends JPanel {
             actionGroup.add(new GotoSourceAction(screenObject));
             if (screenObject instanceof DisplayObject) {
                 DisplayObject displayObject = (DisplayObject) screenObject;
-                if (displayObject.getObjectInfo().hasAttribute(Info.INTERFACE_ATTRIBUTE) && !_sequenceParams.isSmartInterface()) {
+                if (displayObject.getObjectInfo().hasAttribute(Info.INTERFACE_ATTRIBUTE)) {
                     String className = displayObject.getObjectInfo().getFullName();
                     List<String> impls = readDiagram(() -> navigable.findImplementations(className));
                     actionGroup.addSeparator();
-                    for (String impl : impls) {
+                    for (String impl : impls == null ? List.<String>of() : impls) {
+                        if (impl == null) continue;
                         actionGroup.add(new ExpendInterfaceAction(className, impl));
                     }
                     actionGroup.addSeparator();
@@ -503,7 +552,7 @@ public class SequencePanel extends JPanel {
                 actionGroup.add(new RemoveClassAction(displayObject.getObjectInfo()));
             } else if (screenObject instanceof DisplayMethod) {
                 DisplayMethod displayMethod = (DisplayMethod) screenObject;
-                if (displayMethod.getObjectInfo().hasAttribute(Info.INTERFACE_ATTRIBUTE) && !_sequenceParams.isSmartInterface()) {
+                if (displayMethod.getObjectInfo().hasAttribute(Info.INTERFACE_ATTRIBUTE)) {
 
                     String className = displayMethod.getObjectInfo().getFullName();
                     String methodName = displayMethod.getMethodInfo().getRealName();
@@ -511,7 +560,8 @@ public class SequencePanel extends JPanel {
                     List<String> impls = readDiagram(() -> navigable.findImplementations(className, methodName, argTypes));
 
                     actionGroup.addSeparator();
-                    for (String impl : impls) {
+                    for (String impl : impls == null ? List.<String>of() : impls) {
+                        if (impl == null) continue;
                         actionGroup.add(new ExpendInterfaceAction(className, impl));
                     }
                     actionGroup.addSeparator();

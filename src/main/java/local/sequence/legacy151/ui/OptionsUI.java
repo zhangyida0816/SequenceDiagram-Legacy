@@ -14,7 +14,7 @@ public class OptionsUI {
     public static class DialogPanel extends JPanel {
         private final JSpinner jSpinner;
         private final JCheckBox jCheckBoxPFO;
-        private final JCheckBox jCheckBoxNGS;
+        private final JComboBox<String> accessors;
         private final JCheckBox jCheckBoxNPM;
         private final JCheckBox jCheckBoxNC;
         private final JCheckBox jCheckBoxSI;
@@ -50,8 +50,10 @@ public class OptionsUI {
             gc.anchor = GridBagConstraints.WEST;
             gc.gridwidth = 2;
             gc.insets = JBUI.emptyInsets();
-            jCheckBoxNGS = new JCheckBox("Skip getters/setters", state.noGetterSetters);
-            add(jCheckBoxNGS, gc);
+            accessors = new JComboBox<>(new String[]{"Show all getters/setters",
+                    "Skip simple field access only", "Skip all getters/setters (legacy)"});
+            accessors.setSelectedIndex(!state.noGetterSetters ? 0 : state.simpleAccessorsOnly ? 1 : 2);
+            add(accessors, gc);
 
             gc.gridx = 0;
             gc.gridy = 3;
@@ -106,7 +108,11 @@ public class OptionsUI {
         }
 
         public boolean isNoGetterSetters() {
-            return dialogPanel.jCheckBoxNGS.isSelected();
+            return dialogPanel.accessors.getSelectedIndex() != 0;
+        }
+
+        public boolean simpleAccessorsOnly() {
+            return dialogPanel.accessors.getSelectedIndex() == 1;
         }
 
         public boolean isNoPrivateMethods() {

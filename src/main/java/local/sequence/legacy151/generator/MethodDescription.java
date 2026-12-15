@@ -7,6 +7,7 @@ import local.sequence.legacy151.Constants;
 import java.util.*;
 
 public class MethodDescription {
+    private static final com.google.gson.Gson JSON = new GsonBuilder().create();
     private final ClassDescription _classDescription;
 
     private final String _methodName;
@@ -42,7 +43,7 @@ public class MethodDescription {
     }
 
     public String toJson() {
-        return new GsonBuilder().create().toJson(this);
+        return JSON.toJson(this);
     }
 
     public ClassDescription getClassDescription() {

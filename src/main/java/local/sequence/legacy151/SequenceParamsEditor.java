@@ -30,6 +30,7 @@ public class SequenceParamsEditor extends AnAction {
             state.callDepth = dialogWrapper.getCallStackDepth();
             state.projectClassesOnly = dialogWrapper.isProjectClassesOnly();
             state.noGetterSetters = dialogWrapper.isNoGetterSetters();
+            state.simpleAccessorsOnly = dialogWrapper.simpleAccessorsOnly();
             state.noPrivateMethods = dialogWrapper.isNoPrivateMethods();
             state.noConstructors = dialogWrapper.isNoConstructors();
             state.smartInterface = dialogWrapper.isSmartInterface();

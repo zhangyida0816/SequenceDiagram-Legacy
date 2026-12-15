@@ -22,7 +22,7 @@ public class PackageFilter implements MethodFilter {
         if(packageName == null)
             return true;
         if (_recursive) {
-            return !packageName.startsWith(_packageName);
+            return !packageName.equals(_packageName) && !packageName.startsWith(_packageName + ".");
         }
         else {
             return !packageName.equals(_packageName);

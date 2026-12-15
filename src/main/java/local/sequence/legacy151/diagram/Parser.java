@@ -16,6 +16,7 @@ import java.util.*;
 
 public class Parser {
 
+    private static final Gson gson = new Gson();
     private static final Logger LOGGER = Logger.getInstance(Parser.class);
 
     private final CallInfoStack _callInfoStack = new CallInfoStack();
@@ -72,7 +73,7 @@ public class Parser {
     }
 
     private void addCall(String calledMethod) {
-        Gson gson = new Gson();
+        com.intellij.openapi.progress.ProgressManager.checkCanceled();
         MethodDescription m = gson.fromJson(calledMethod, MethodDescription.class);
         boolean isLambda = Objects.equals(m.getMethodName(), Constants.Lambda_Invoke);
 

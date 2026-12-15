@@ -1,12 +1,30 @@
 // Modified for the unofficial 1.5.1 port to IntelliJ IDEA 2024.2.1.
 package local.sequence.legacy151.generator;
 
+import com.intellij.psi.*;
+import com.intellij.openapi.progress.ProgressManager;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
 public class CallStack {
     private final MethodDescription _method;
+    private SmartPsiElementPointer<PsiElement> source;
+
+    void remember(PsiElement site) {
+        source = SmartPointerManager.getInstance(site.getProject()).createSmartPsiElementPointer(site);
+    }
+
+    public PsiElement sourceAt(String numbering) {
+        CallStack current = this;
+        String[] steps = numbering.split("[.]");
+        for (int i = 1; i < steps.length; i++) {
+            int index = Integer.parseInt(steps[i]) - 1;
+            if (index < 0 || index >= current._calls.size()) return null;
+            current = current._calls.get(index);
+        }
+        return current.source == null ? null : current.source.getElement();
+    }
     private CallStack _parent;
     private final List<CallStack> _calls = new ArrayList<>();
 
@@ -56,6 +74,7 @@ public class CallStack {
     }
 
     private void generate(StringBuffer buffer) {
+        ProgressManager.checkCanceled();
         buffer.append('(').append(_method.toJson()).append(' ');
         for(Iterator<CallStack> iterator = _calls.iterator(); iterator.hasNext();) {
             CallStack callStack = iterator.next();
@@ -100,6 +119,7 @@ public class CallStack {
     }
 
     private void generatePumlStr(StringBuffer buffer) {
+        ProgressManager.checkCanceled();
         String classA = _method.getClassDescription().getClassShortName();
 
         for (CallStack callStack : _calls) {

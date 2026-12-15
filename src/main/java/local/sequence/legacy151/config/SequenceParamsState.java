@@ -13,6 +13,7 @@ public class SequenceParamsState implements PersistentStateComponent<SequencePar
     public int callDepth = 5;
     public boolean projectClassesOnly = true;
     public boolean noGetterSetters = true;
+    public boolean simpleAccessorsOnly = true;
     public boolean noPrivateMethods = false;
     public boolean noConstructors = false;
     public boolean smartInterface = false;

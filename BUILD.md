@@ -1,6 +1,6 @@
-# 构建 1.5.1 兼容版
+# 构建 Legacy 1.5.2
 
-上游仓库 https://github.com/Vanco/SequencePlugin ，选用 v1.3.x 分支提交 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78 （2021-07-22，Release for 192-193.*）。上游 build.gradle.kts 的项目版本是 1.5.1，SDK 为 2019.2.4。兼容分支 legacy/idea-242。未改动远端。旧构建文档保存在 BUILD.upstream.md。
+上游仓库 https://github.com/Vanco/SequencePlugin ，选用 v1.3.x 分支提交 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78 （2021-07-22，Release for 192-193.*）。上游 build.gradle.kts 的项目版本是 1.5.1，SDK 为 2019.2.4。本地修复分支 legacy/idea-242-1.5.2，由 legacy/idea-242 的 f0120ebf16756c48e4a4d6f7b78a3a0cc0a7628b 派生。未改动远端。旧构建文档保存在 BUILD.upstream.md。
 
 ## 从源码构建
 
@@ -27,5 +27,7 @@ $idea = 'D:\tools\ideaIC-2024.2.1'
 ```powershell
 .\Test-Zip.ps1 -IdeaHome $idea -JbrHome 'D:\tools\jbr' -GradleHome 'D:\tools\gradle-8.10.2'
 ```
+
+默认执行 27 项。命令末尾追加 -Stress 可额外执行 validation/StressTest.java 的两项测试，检查取消写入与超大 PNG 导出。
 
 手动测试可用 runIde 启动独立沙箱，导入 sample-java8 并设置 src 为源码根目录。样例不依赖构建工具，使用 JDK 8 的 javac 编译，入口 demo.Example。

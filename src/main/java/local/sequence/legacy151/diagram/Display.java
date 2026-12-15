@@ -7,7 +7,6 @@ import com.intellij.util.ui.UIUtil;
 import local.sequence.legacy151.config.ConfigListener;
 import local.sequence.legacy151.config.SequenceSettingsState;
 
-import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
@@ -25,7 +24,32 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
 
     private boolean _initialized = false;
     private final DisplayHeader _displayHeader;
-    private final Diagram _diagram;
+    private Diagram _diagram;
+    private Prepared pending;
+
+    public record Prepared(Diagram diagram, Dimension body) {
+        public Dimension fullSize() {
+            Dimension header = diagram.getPreferredHeaderSize();
+            return new Dimension(body.width, Math.addExact(header.height, body.height));
+        }
+    }
+
+    // Use a detached diagram and offscreen font metrics, never a live Swing component on a worker.
+    public static Prepared prepare(String text) {
+        Diagram diagram = new Diagram();
+        diagram.build(text);
+        Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+        try {
+            setupGraphics(g);
+            return new Prepared(diagram, diagram.layoutObjects(g, 5));
+        } finally { g.dispose(); }
+    }
+
+    public void install(String text, Prepared prepared) {
+        pending = prepared;
+        try { _model.setText(text, this); }
+        finally { pending = null; }
+    }
 
     public Display(Model model, SequenceListener listener) {
         _model = model;
@@ -60,8 +84,14 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
     }
 
     private void setQuery(String query) {
-        _diagram.build(query);
-        _initialized = false;
+        if (pending == null) {
+            _diagram.build(query);
+            _initialized = false;
+        } else {
+            _diagram = pending.diagram();
+            setPreferredSize(pending.body());
+            _initialized = true;
+        }
         revalidate();
         repaint();
     }
@@ -81,7 +111,7 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
         _diagram.paint(g2);
     }
 
-    private void setupGraphics(Graphics2D g2) {
+    static void setupGraphics(Graphics2D g2) {
         SequenceSettingsState sequenceSettingsState = SequenceSettingsState.getInstance();
         g2.setFont(new Font(sequenceSettingsState.FONT_NAME, Font.PLAIN, sequenceSettingsState.FONT_SIZE));
         if (sequenceSettingsState.USE_ANTIALIASING) {
@@ -187,16 +217,7 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
     }
 
     public void saveImageToFile(File file) throws IOException {
-        Dimension size = getFullSize();
-        BufferedImage image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = image.createGraphics();
-        try {
-            graphics.setColor(getBackground());
-            paintComponentWithHeader(graphics);
-        } finally {
-            graphics.dispose();
-        }
-        ImageIO.write(image, "png", file);
+        new PngExporter(prepare(_model.getText()), getBackground()).save(file.toPath(), PngExporter.Mode.ORIGINAL);
     }
 
     public void paintComponentWithHeader(Graphics2D graphics) {

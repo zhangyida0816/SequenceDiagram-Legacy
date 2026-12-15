@@ -9,12 +9,18 @@ import local.sequence.legacy151.generator.filters.PackageFilter;
 import local.sequence.legacy151.generator.filters.SingleClassFilter;
 
 import java.util.List;
+import local.sequence.legacy151.config.SequenceParamsState;
+import local.sequence.legacy151.generator.filters.NoGetterSetterFilter;
+import local.sequence.legacy151.generator.filters.NoPrivateMethodsFilter;
+import local.sequence.legacy151.generator.filters.NoConstructorsFilter;
+import local.sequence.legacy151.generator.filters.ProjectOnlyFilter;
+import local.sequence.legacy151.generator.filters.MethodFilter;
 
 public class SequenceParams {
     private static final String PACKAGE_INDICATOR = ".*";
     private static final String RECURSIVE_PACKAGE_INDICATOR = ".**";
 
-    private int _maxDepth = 3;
+    private int _maxDepth = 5;
     private boolean _allowRecursion = false;
     private boolean smartInterface = true;
     private final CompositeMethodFilter _methodFilter = new CompositeMethodFilter();
@@ -37,12 +43,38 @@ public class SequenceParams {
         }
     }
 
+    private final List<MethodFilter> localExclusions = new java.util.ArrayList<>();
+
+    public void exclude(MethodFilter filter) {
+        localExclusions.add(filter);
+        _methodFilter.addFilter(filter);
+    }
+
+    public static SequenceParams fromSettings() {
+        var state = SequenceParamsState.getInstance();
+        var params = new SequenceParams();
+        params.setMaxDepth(state.callDepth);
+        params.setSmartInterface(state.smartInterface);
+        params._methodFilter.addFilter(new ProjectOnlyFilter(state.projectClassesOnly));
+        params._methodFilter.addFilter(new NoGetterSetterFilter(state.noGetterSetters, state.simpleAccessorsOnly));
+        params._methodFilter.addFilter(new NoPrivateMethodsFilter(state.noPrivateMethods));
+        params._methodFilter.addFilter(new NoConstructorsFilter(state.noConstructors));
+        return params;
+    }
+
+    public SequenceParams refreshed() {
+        var latest = fromSettings();
+        latest._implFilter.copyFrom(_implFilter);
+        localExclusions.forEach(latest::exclude);
+        return latest;
+    }
+
     public int getMaxDepth() {
         return _maxDepth;
     }
 
     public void setMaxDepth(int maxDepth) {
-        this._maxDepth = maxDepth;
+        this._maxDepth = Math.max(1, Math.min(10, maxDepth));
     }
 
     public boolean isNotAllowRecursion() {
