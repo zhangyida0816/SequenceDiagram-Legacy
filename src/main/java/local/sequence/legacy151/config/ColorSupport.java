@@ -61,7 +61,7 @@ public class ColorSupport {
                 //bring up the dialog.
                 button.setBackground(currentColor);
 
-                Color newColor = JColorChooser.showDialog(button, "Pick a Color",
+                Color newColor = com.intellij.ui.ColorChooserService.getInstance().showDialog(button, "Pick a Color",
                         currentColor);
                 if(newColor != null)
                     currentColor = newColor;

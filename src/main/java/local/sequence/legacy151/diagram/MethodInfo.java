@@ -41,7 +41,7 @@ public class MethodInfo extends Info {
     }
 
     public String getRealName() {
-        return Constants.CONSTRUCTOR_METHOD_NAME.equals(_name)? _objectInfo.getName() : _name;
+        return Constants.CONSTRUCTOR_METHOD_NAME.equals(_name)? _objectInfo.getFullName().substring(_objectInfo.getFullName().lastIndexOf('.') + 1) : _name;
     }
 
     public String getFullName() {

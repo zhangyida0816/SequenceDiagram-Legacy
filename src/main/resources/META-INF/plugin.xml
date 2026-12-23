@@ -1,8 +1,8 @@
 <idea-plugin>
     <id>local.sequence.legacy151</id>
-    <name>SequenceDiagram Legacy 1.5.3</name>
+    <name>SequenceDiagram Legacy 1.5.6.2</name>
     <description><![CDATA[
-<h3>SequenceDiagram Legacy 1.5.3</h3>
+<h3>SequenceDiagram Legacy 1.5.6.2</h3>
 <p>Unofficial port of VanStudio SequencePlugin 1.5.1 for IDEA 2024.2.1, Apache 2.0. Source: https://github.com/Vanco/SequencePlugin</p>
 <a href="https://vanco.github.io/SequencePlugin">https://vanco.github.io/SequencePlugin.</a>
 
@@ -12,7 +12,7 @@
 + Delete Class from diagram.<br>
 + Export the diagram as image.<br>
 + Export the diagram as PlantUML file.<br>
-+ Exclude classes from diagram by Settings > Tools > SequenceDiagram Legacy 1.5.3<br>
++ Exclude classes from diagram by Settings > Tools > SequenceDiagram Legacy 1.5.6.2<br>
 + Smart Interface(experimental)<br>
 + Lambda Expression(experimental)</p>
 
@@ -21,7 +21,7 @@ Simple Sequence Diagram Generator. fixed version of SequencePlugin , work from 1
 The original version SequencePlugin come from ksibilev@yahoo.com.</p>
 
 ]]></description>
-    <version>1.5.3</version>
+    <version>1.5.6.2</version>
     <vendor>Community port (original by VanStudio)</vendor>
     <idea-version since-build="242" until-build="242.*"/>
 
@@ -35,12 +35,12 @@ The original version SequencePlugin come from ksibilev@yahoo.com.</p>
     <extensions defaultExtensionNs="org.jetbrains.kotlin">
         <supportsKotlinPluginMode supportsK1="true" supportsK2="false"/>
     </extensions>
-    <change-notes>1.5.3 fixes interface delegation, class identity, method references, settings and diagram loading.</change-notes>
+    <change-notes>Account for the vertical scrollbar when aligning class headers and lifelines at the right edge.</change-notes>
 
     <actions>
         <action id="SequenceLegacy151.ShowDiagram" class="local.sequence.legacy151.ShowSequenceAction"
                 icon="SequenceLegacy151Icons.SEQUENCE_ICON"
-                text="SequenceDiagram Legacy 1.5.3..." description="Generate sequence diagram of the current method">
+                text="SequenceDiagram Legacy 1.5.6.2..." description="Generate sequence diagram of the current method">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="before" relative-to-action="AddFrameworkSupport"/>
             <add-to-group group-id="EditorPopupMenu" anchor="after" relative-to-action="ShowIntentionsGroup"/>
             <add-to-group group-id="ToolsMenu" anchor="last"/>
@@ -54,10 +54,10 @@ The original version SequencePlugin come from ksibilev@yahoo.com.</p>
         <applicationConfigurable parentId="tools"
                                  id="Settings.SequenceLegacy151.Configuration"
                                  instance="local.sequence.legacy151.config.SequenceSettingsConfigurable"
-                                 displayName="SequenceDiagram Legacy 1.5.3"/>
+                                 displayName="SequenceDiagram Legacy 1.5.6.2"/>
         <applicationService serviceImplementation="local.sequence.legacy151.config.SequenceSettingsState"/>
         <applicationService serviceImplementation="local.sequence.legacy151.config.SequenceParamsState"/>
-        <toolWindow id="SequenceDiagram Legacy 1.5.3" icon="SequenceLegacy151Icons.SEQUENCE_ICON_13" anchor="bottom"
+        <toolWindow id="SequenceDiagram Legacy 1.5.6.2" icon="SequenceLegacy151Icons.SEQUENCE_ICON_13" anchor="bottom"
                     factoryClass="local.sequence.legacy151.SequenceToolWindowsFactory" canCloseContents="true"/>
 
         <projectService serviceInterface="local.sequence.legacy151.SequenceService"

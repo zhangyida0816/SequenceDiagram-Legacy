@@ -1,0 +1,78 @@
+AliasSwap blueLeaf
+AnonymousFactory childLeaf
+AnonymousHook childLeaf
+AnonymousInit initLeaf
+AnonymousPort blueLeaf
+ArrayRead childLeaf
+CallbackViaArray blueLeaf
+CallbackViaField blueLeaf
+CallbackViaHelper blueLeaf
+CallbackViaParam blueLeaf
+CapturedField childLeaf
+ConstructorParam blueLeaf
+ConstructorReference initLeaf
+DefaultCallingSam blueLeaf
+DifferentInstance redLeaf
+DirectFactory childLeaf
+DirectSwap blueLeaf
+ExplicitConstructorReference initLeaf
+ExplicitHook childLeaf
+ExplicitParentInit parentLeaf childLeaf
+ExtraAnonymousCapture blueLeaf
+ExtraAnonymousImplicitOuter blueLeaf
+ExtraAnonymousOuter blueLeaf
+ExtraArrayEval redLeaf blueLeaf
+ExtraArrayNested blueLeaf
+ExtraArrayReceiver redLeaf blueLeaf
+ExtraArrayVarargs redLeaf
+ExtraFactoryCallback blueLeaf
+ExtraFactoryIndependence blueLeaf redLeaf
+ExtraFactoryLayers blueLeaf
+ExtraFieldEval redLeaf blueLeaf
+ExtraFieldGetterSetter redLeaf blueLeaf
+ExtraLambdaArguments redLeaf blueLeaf
+ExtraLambdaArray aLeaf aLeaf
+ExtraLambdaCapture redLeaf blueLeaf
+ExtraLambdaCast aLeaf
+ExtraLambdaConstructor aLeaf
+ExtraLambdaFactory aLeaf
+ExtraLambdaField aLeaf
+ExtraLambdaFieldInitializer aLeaf
+ExtraOuterMember redLeaf
+ExtraReturnedThis blueLeaf
+ExtraStaticValue redLeaf blueLeaf
+ExtraVarargRef blueLeaf
+FactoryLocal childLeaf
+FactoryReference childLeaf
+FieldReference childLeaf
+GenericIdentity childLeaf
+GetterControl childLeaf
+GetterOverride childLeaf
+ImplicitHook childLeaf
+ImplicitParentInit parentLeaf childLeaf
+InheritedInterface blueLeaf
+InheritedRef childLeaf
+InnerBlock blueLeaf
+InterfaceDefault blueLeaf
+InterfaceFactory childLeaf
+InterfaceReference blueLeaf
+JobSwap blueLeaf
+LambdaArgument blueLeaf
+LocalReassign childLeaf
+NestedFactory childLeaf
+NestedRead blueLeaf blueLeaf
+Overload baseLeaf
+ParameterReassign childLeaf
+ReadSwapRead redLeaf blueLeaf
+ReentrantCallback blueLeaf
+ReentrantPlain blueLeaf
+ReferenceAlias blueLeaf
+RepeatedType blueLeaf
+ReturnParameter childLeaf
+SameNameLocal firstLeaf secondLeaf
+SameNameTypes firstLeaf secondLeaf
+SelfMutatingOwner redLeaf blueLeaf
+SelfMutatingPort redLeaf blueLeaf
+ThisDelegation childLeaf
+UnboundInterface blueLeaf
+Varargs childLeaf

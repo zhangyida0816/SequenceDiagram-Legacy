@@ -12,6 +12,10 @@ public class CallFinder extends JavaElementVisitor {
     private final PsiMethod _psiMethod;
     private PsiElement _psiElement;
     private boolean found = false;
+    private int matches;
+
+    // Declarations nested inside a method are not part of its direct call list.
+    @Override public void visitClass(PsiClass ignored) {}
 
     public CallFinder(int callsLeft, MethodFilter methodFilter, PsiMethod psiMethod) {
         _callsLeft = callsLeft;
@@ -29,7 +33,9 @@ public class CallFinder extends JavaElementVisitor {
     }
 
     public PsiElement getPsiElement() {
-        return _psiElement;
+        // A saved diagram may have been generated with other filters or older
+        // sources. Prefer a declaration to guessing between multiple call sites.
+        return found || matches == 1 ? _psiElement : null;
     }
 
     @Override public void visitCallExpression(PsiCallExpression call) {
@@ -39,6 +45,7 @@ public class CallFinder extends JavaElementVisitor {
         if (target == null || !_methodFilter.allow(target)) return;
         _callsLeft--;
         if (_psiMethod.isEquivalentTo(target)) {
+            matches++;
             if (_psiElement == null || _callsLeft == 0) _psiElement = call;
             found = _callsLeft == 0;
         }

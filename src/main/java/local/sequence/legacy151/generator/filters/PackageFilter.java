@@ -18,7 +18,10 @@ public class PackageFilter implements MethodFilter {
     }
 
     public boolean allow(PsiMethod psiMethod) {
-        String packageName = MyPsiUtil.getPackageName(psiMethod);
+        return allowsPackage(MyPsiUtil.getPackageName(psiMethod));
+    }
+
+    boolean allowsPackage(String packageName) {
         if(packageName == null)
             return true;
         if (_recursive) {

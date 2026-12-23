@@ -2,6 +2,9 @@
 package local.sequence.legacy151.diagram;
 
 import com.intellij.openapi.diagnostic.Logger;
+import local.sequence.legacy151.generator.CallStack;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 
 import javax.swing.event.EventListenerList;
 import javax.swing.event.SwingPropertyChangeSupport;
@@ -40,16 +43,36 @@ public class Model {
         return true;
     }
 
-    public record Loaded(File file, String text, Display.Prepared layout) {}
+    public record Loaded(File file, String text, Display.Prepared layout, CallStack tree) {}
 
     public static Loaded prepareLoad(File file) throws IOException {
-        String text = java.nio.file.Files.readString(file.toPath()).replace("\r\n", "\n").replace('\r', '\n');
+        // Leave heap for the parsed tree, numbering, links and layout. Check
+        // actual reads too, since the file can change after the initial stat.
+        Runtime vm = Runtime.getRuntime();
+        long budget = (vm.maxMemory() - vm.totalMemory() + vm.freeMemory()) / 16;
+        if (Files.size(file.toPath()) > budget) throw new IOException("Insufficient heap to open this SDT file.");
+        StringBuilder buffer = new StringBuilder();
+        try (var reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+            char[] chunk = new char[8192];
+            for (int n; (n = reader.read(chunk)) >= 0;) {
+                com.intellij.openapi.progress.ProgressManager.checkCanceled();
+                if ((long)buffer.length() + n > budget) throw new IOException("SDT file grew while reading.");
+                buffer.append(chunk, 0, n);
+            }
+        }
+        String text = buffer.toString().replace("\r\n", "\n").replace('\r', '\n');
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
         if (text.isBlank()) throw new IOException("Empty SDT file");
         if (!text.endsWith("\n")) text += "\n";
         try {
-            return new Loaded(file, text, Display.prepare(text));
+            var parser = new Parser(true);
+            var layout = Display.prepare(text, parser);
+            return new Loaded(file, text, layout, parser.tree());
+        } catch (local.sequence.legacy151.generator.DiagramTooLargeException error) {
+            throw new IOException(error.getMessage(), error);
         } catch (IllegalArgumentException error) {
-            throw new IOException("Invalid or incomplete SDT file", error);
+            String detail = error.getCause() instanceof IOException cause ? " (" + cause.getMessage() + ")" : "";
+            throw new IOException("Invalid or incomplete SDT file" + detail, error);
         }
     }
 

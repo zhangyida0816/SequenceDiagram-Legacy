@@ -11,12 +11,11 @@ import local.sequence.legacy151.SequencePanel;
 import local.sequence.legacy151.SequenceParamsEditor;
 import local.sequence.legacy151.SequenceService;
 import local.sequence.legacy151.generator.SequenceParams;
-import local.sequence.legacy151.impl.EmptySequenceNavigable;
+import local.sequence.legacy151.impl.JavaSequenceNavigable;
 import local.sequence.legacy151.util.MdUtil;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.*;
-import javax.swing.filechooser.FileFilter;
 import java.awt.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -78,29 +77,19 @@ public class Welcome {
 
         @Override
         public void actionPerformed(@NotNull AnActionEvent e) {
-            final JFileChooser chooser = new JFileChooser();
-            chooser.setDialogType(JFileChooser.OPEN_DIALOG);
-            chooser.setDialogTitle("Open Diagram");
-            chooser.setFileFilter(new FileFilter() {
-                public boolean accept(File f) {
-                    return f.isDirectory() || f.getName().endsWith("sdt");
-                }
-
-                public String getDescription() {
-                    return "SequenceDiagram (.sdt) File";
-                }
-            });
-            int returnVal = chooser.showOpenDialog(myHtmlPanelWrapper);
-            if (returnVal == JFileChooser.APPROVE_OPTION) {
-                File file = chooser.getSelectedFile();
+            var project = e.getProject();
+            if (project == null || project.isDisposed()) return;
+            File file = DiagramFiles.open(project);
+            if (file != null) {
                 String _titleName = file.getName();
 
                 SequencePanel sequencePanel = new SequencePanel(
-                        new EmptySequenceNavigable(), null, new SequenceParams()
+                        new JavaSequenceNavigable(project), null, SequenceParams.fromSettings()
                 );
 
-                if (!sequencePanel.loadDiagram(file)) return;
-                ToolWindow toolWindow = ToolWindowManager.getInstance(e.getProject()).getToolWindow(SequenceService.PLUGIN_NAME);
+                if (!sequencePanel.loadDiagram(file) || project.isDisposed()) return;
+                ToolWindow toolWindow = ToolWindowManager.getInstance(project).getToolWindow(SequenceService.PLUGIN_NAME);
+                if (toolWindow == null) return;
                 ContentManager contentManager = toolWindow.getContentManager();
                 final Content content = contentManager.getFactory().createContent(sequencePanel, _titleName, false);
                 contentManager.addContent(content);

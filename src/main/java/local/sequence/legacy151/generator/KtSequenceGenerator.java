@@ -1,12 +1,9 @@
 // Modified for the unofficial 1.5.1 port to IntelliJ IDEA 2024.2.1.
 package local.sequence.legacy151.generator;
 
-import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
-import java.util.ArrayDeque;
 import local.sequence.legacy151.Constants;
-import local.sequence.legacy151.util.MyPsiUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.descriptors.CallableDescriptor;
@@ -20,147 +17,102 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
-    private final ArrayDeque<KtCallExpression> exprStack = new ArrayDeque<>();
-    private final ArrayDeque<CallStack> callStack = new ArrayDeque<>();
-    private static final Logger LOGGER = Logger.getInstance(KtSequenceGenerator.class.getName());
-
+    private final java.util.Set<PsiElement> executing = new java.util.HashSet<>();
+    private final SequenceParams params;
     private CallStack topStack;
     private CallStack currentStack;
     private int depth;
-    private final SequenceParams params;
 
-    public KtSequenceGenerator(SequenceParams params) {
-        this.params = params;
-//        LOGGER.setLevel(Level.DEBUG);
-    }
+    public KtSequenceGenerator(SequenceParams params) { this.params = params; }
 
     @Override
-    public CallStack generate(PsiElement psiElement) {
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("[generate]" + psiElement.getText());
-        }
-        if (psiElement instanceof KtFunction) {
-            return generate((KtFunction) psiElement);
-        } else if (psiElement instanceof PsiMethod) {
-            return generate((PsiMethod) psiElement);
-        } else {
-            LOGGER.warn("unsupported" + psiElement.getText());
-        }
-
-        return topStack;
-    }
-
-    public CallStack generate(KtFunction ktFunction) {
-        ktFunction.accept(this);
-        return topStack;
-    }
-
-    public CallStack generate(PsiMethod psiMethod) {
-        CallStack javaCall = new SequenceGenerator(params).generateAtDepth(psiMethod, depth);
-        if (LOGGER.isDebugEnabled()) LOGGER.debug("[JAVACall]:" + javaCall.generateText());
-        if (topStack == null) {
-            topStack = javaCall;
-            currentStack = topStack;
-        } else {
-            currentStack.merge(javaCall);
-        }
+    public CallStack generate(PsiElement element) {
+        trace(element, element, null);
         return topStack;
     }
 
     @Override
     public void visitKtElement(@NotNull KtElement element) {
-        super.visitKtElement(element);
-
         element.acceptChildren(this);
     }
 
+    // Declarations are visited when the corresponding call resolves. A local
+    // class definition alone never runs its constructor or member methods.
+    @Override public void visitClass(@NotNull KtClass type) {}
+    @Override public void visitObjectDeclaration(@NotNull KtObjectDeclaration type) {}
+
     @Override
     public void visitNamedFunction(@NotNull KtNamedFunction function) {
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("[visitNamedFunction]" + function.getText());
-        }
-        MethodDescription method = createMethod(function);
-        if (makeMethodCallExceptCurrentStackIsRecursive(method)) return;
-        super.visitNamedFunction(function);
-    }
-
-    @Override
-    public void visitPrimaryConstructor(@NotNull KtPrimaryConstructor constructor) {
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("[visitPrimaryConstructor]" + constructor.getText());
-        }
-        MethodDescription method = createMethod(constructor);
-        if (makeMethodCallExceptCurrentStackIsRecursive(method)) return;
-        super.visitPrimaryConstructor(constructor);
-    }
-
-    @Override
-    public void visitSecondaryConstructor(@NotNull KtSecondaryConstructor constructor) {
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("[visitSecondaryConstructor]" + constructor.getText());
-        }
-        MethodDescription method = createMethod(constructor);
-        if (makeMethodCallExceptCurrentStackIsRecursive(method)) return;
-        super.visitSecondaryConstructor(constructor);
+        if (function.getName() == null) trace(function, function, null);
     }
 
     @Override
     public void visitCallExpression(@NotNull KtCallExpression expression) {
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("[visitCallExpression]" + expression.getText());
-        }
-        if (MyPsiUtil.isComplexCall(expression)) {
-            exprStack.push(expression);
-            callStack.push(currentStack);
-            super.visitCallExpression(expression);
-            if (!exprStack.isEmpty()) {
-                CallStack old = currentStack;
-                final KtCallExpression pop = exprStack.pop();
-                currentStack = callStack.pop();
-                resolveAndCall(pop);
-                currentStack = old;
-            }
-        } else {
-            resolveAndCall(expression);
-            super.visitCallExpression(expression);
-        }
-
-    }
-
-    private void resolveAndCall(@NotNull KtCallExpression expression) {
-        PsiElement psiElement = resolveFunction(expression);
-        if (psiElement instanceof KtClass) {
-            currentStack.methodCall(createMethod((KtClass) psiElement));
-        } else {
-            methodCall(psiElement);
-        }
-    }
-
-
-    @Nullable
-    private PsiElement resolveFunction(@NotNull KtExpression expression) {
-        ResolvedCall<? extends CallableDescriptor> resolvedCall = ResolutionUtils.resolveToCall(expression, BodyResolveMode.PARTIAL);
-        if (resolvedCall == null) return null;
-        CallableDescriptor candidateDescriptor = resolvedCall.getCandidateDescriptor();
-        return DescriptorToSourceUtils.descriptorToDeclaration(candidateDescriptor);
-    }
-
-    private void methodCall(PsiElement target) {
         com.intellij.openapi.progress.ProgressManager.checkCanceled();
-        if (target == null || currentStack == null) return;
-        if (target instanceof PsiMethod java && !params.getMethodFilter().allow(java)) return;
-        if (depth >= params.getMaxDepth() - 1) {
-            MethodDescription leaf = createMethod(target);
-            if (leaf != null) currentStack.methodCall(leaf).remember(target);
+        expression.acceptChildren(this);
+        var resolved = ResolutionUtils.resolveToCall(expression, BodyResolveMode.PARTIAL);
+        if (resolved == null) return;
+        var target = DescriptorToSourceUtils.descriptorToDeclaration(resolved.getCandidateDescriptor());
+        trace(target, expression, resolved);
+    }
+
+    private void trace(PsiElement target, PsiElement site, ResolvedCall<? extends CallableDescriptor> resolved) {
+        if (target == null) return;
+        boolean root = topStack == null;
+        if (!root && target instanceof PsiMethod java && !params.getMethodFilter().allow(java)) return;
+        // Names and signatures alone cannot distinguish nested local functions.
+        if (params.isNotAllowRecursion() && executing.contains(target)) return;
+        if (target instanceof PsiMethod java) {
+            var javaCall = new SequenceGenerator(params).generateAtDepth(java, depth);
+            javaCall.remember(site);
+            if (root) topStack = javaCall;
+            else currentStack.merge(javaCall);
             return;
         }
-        CallStack oldStack = currentStack;
+        MethodDescription method = createMethod(target);
+        if (method == null) return;
+        if (!root && target instanceof KtDeclaration declaration
+                && !params.getMethodFilter().allowKotlin(declaration, method)) return;
+        var previous = currentStack;
+        if (root) currentStack = topStack = new CallStack(method);
+        else currentStack = currentStack.methodCall(method);
+        currentStack.remember(site);
+        currentStack.rememberDeclaration(target);
+        boolean added = executing.add(target);
         depth++;
         try {
-            generate(target);
+            if (depth > params.getMaxDepth()) return;
+            if (target instanceof KtFunction function) {
+                if (resolved != null) visitDefaults(function, resolved);
+                if (function instanceof KtPrimaryConstructor constructor)
+                    visitInitializers(constructor.getContainingClassOrObject());
+                var body = function.getBodyExpression();
+                if (body != null) body.accept(this);
+            } else if (target instanceof KtClass type) visitInitializers(type);
         } finally {
             depth--;
-            currentStack = oldStack;
+            currentStack = previous;
+            if (added) executing.remove(target);
+        }
+    }
+
+    private void visitDefaults(KtFunction function, ResolvedCall<? extends CallableDescriptor> call) {
+        var parameters = function.getValueParameters();
+        for (var item : call.getValueArguments().entrySet()) {
+            if (!(item.getValue() instanceof org.jetbrains.kotlin.resolve.calls.model.DefaultValueArgument)) continue;
+            int n = item.getKey().getIndex();
+            if (n < 0 || n >= parameters.size()) continue;
+            var value = parameters.get(n).getDefaultValue();
+            if (value != null) value.accept(this);
+        }
+    }
+
+    private void visitInitializers(KtClassOrObject type) {
+        for (KtDeclaration member : type.getDeclarations()) {
+            if (member instanceof KtProperty property && property.getInitializer() != null)
+                property.getInitializer().accept(this);
+            else if (member instanceof KtAnonymousInitializer init && init.getBody() != null)
+                init.getBody().accept(this);
         }
     }
 
@@ -177,17 +129,20 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
         ParamPair paramPair = extractParameters(function.getValueParameters());
         ClassDescription classDescription;
         if (function.isTopLevel()) {
-            String filename = function.getContainingKtFile().getName();
-            filename = filename.replace(".kt", "_kt");
-            classDescription = ClassDescription.getFileNameAsClass(filename); //ClassDescription.TOP_LEVEL_FUN;
+            var file = function.getContainingKtFile();
+            String filename = file.getName().replace(".kt", "_kt");
+            String pkg = file.getPackageFqName().asString();
+            classDescription = ClassDescription.getFileNameAsClass(pkg.isEmpty() ? filename : pkg + "." + filename);
         } else if (function.isLocal()) {
-            classDescription = ClassDescription.ANONYMOUS_CLASS;
+            classDescription = new ClassDescription(function.getContainingKtFile().getName()
+                    + ".Local_" + function.getTextOffset(), new ArrayList<>());
         } else {
             if (function.getFqName() != null) {
                 String className = function.getFqName().parent().asString();
                 classDescription = new ClassDescription(className, new ArrayList<>());
             } else {
-                classDescription = ClassDescription.ANONYMOUS_CLASS;
+                classDescription = new ClassDescription(function.getContainingKtFile().getName()
+                    + ".Local_" + function.getTextOffset(), new ArrayList<>());
             }
         }
         List<String> attributes = createAttributes(function.getModifierList());
@@ -198,17 +153,17 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
 
         return MethodDescription.createMethodDescription(
                 classDescription,
-                attributes, function.getName(), returnType,
+                attributes, function.getName() == null ? "anonymous_" + function.getTextOffset() : function.getName(), returnType,
                 paramPair.argNames, paramPair.argTypes
         );
     }
 
     private MethodDescription createMethod(KtSecondaryConstructor constructor) {
         ParamPair paramPair = extractParameters(constructor.getValueParameters());
-        ClassDescription classDescription = new ClassDescription(constructor.getName(), new ArrayList<>());
+        ClassDescription classDescription = classDescription(constructor.getContainingClassOrObject());
 
         List<String> attributes = createAttributes(constructor.getModifierList());
-        String returnType = constructor.getName();
+        String returnType = classDescription.getClassName();
 
         return MethodDescription.createMethodDescription(
                 classDescription,
@@ -219,10 +174,10 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
 
     private MethodDescription createMethod(KtPrimaryConstructor constructor) {
         ParamPair paramPair = extractParameters(constructor.getValueParameters());
-        ClassDescription classDescription = new ClassDescription(constructor.getName(), new ArrayList<>());
+        ClassDescription classDescription = classDescription(constructor.getContainingClassOrObject());
 
         List<String> attributes = createAttributes(constructor.getModifierList());
-        String returnType = constructor.getName();
+        String returnType = classDescription.getClassName();
 
         return MethodDescription.createMethodDescription(
                 classDescription,
@@ -231,8 +186,13 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
         );
     }
 
+    private ClassDescription classDescription(KtClassOrObject type) {
+        return new ClassDescription(type.getFqName() == null ? type.getName() : type.getFqName().asString(),
+                new ArrayList<>());
+    }
+
     private MethodDescription createMethod(KtClass ktClass) {
-        ClassDescription classDescription = new ClassDescription(ktClass.getFqName() == null ? ktClass.getName() : ktClass.getFqName().asString(), new ArrayList<>());
+        ClassDescription classDescription = classDescription(ktClass);
         List<String> attributes = createAttributes(ktClass.getModifierList());
         String returnType = ktClass.getName();
 
@@ -252,7 +212,7 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
         List<String> argNames = new ArrayList<>();
         List<String> argTypes = new ArrayList<>();
         for (KtParameter parameter : parameters) {
-            argNames.add(parameter.getName());
+            argNames.add(java.util.Objects.toString(parameter.getName(), "_"));
             argTypes.add(getType(parameter.getTypeReference()));
         }
         return new ParamPair(argNames, argTypes);
@@ -276,22 +236,10 @@ public class KtSequenceGenerator extends KtVisitorVoid implements IGenerator {
         }
 
         if (typeElement instanceof KtUserType) {
-            return ((KtUserType) typeElement).getReferencedName();
+            return java.util.Objects.toString(((KtUserType) typeElement).getReferencedName(), "?");
         }
 
         return "Unit";
-    }
-
-    private boolean makeMethodCallExceptCurrentStackIsRecursive(MethodDescription method) {
-        if (topStack == null) {
-            topStack = new CallStack(method);
-            currentStack = topStack;
-        } else {
-            if (params.isNotAllowRecursion() && currentStack.isRecursive(method))
-                return true;
-            currentStack = currentStack.methodCall(method);
-        }
-        return false;
     }
 
     private static class ParamPair {

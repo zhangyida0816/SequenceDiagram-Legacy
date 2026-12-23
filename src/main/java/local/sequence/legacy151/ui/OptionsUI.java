@@ -33,7 +33,7 @@ public class OptionsUI {
 
             gc.gridx = 1;
             gc.anchor = GridBagConstraints.CENTER;
-            jSpinner = new JSpinner(new SpinnerNumberModel(state.callDepth, 1, 10, 1));
+            jSpinner = new JSpinner(new SpinnerNumberModel(SequenceParamsState.clampDepth(state.callDepth), 1, 10, 1));
             jLabel.setLabelFor(jSpinner);
             add(jSpinner, gc);
 

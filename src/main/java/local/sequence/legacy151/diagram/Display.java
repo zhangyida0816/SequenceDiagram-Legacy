@@ -26,6 +26,7 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
     private final DisplayHeader _displayHeader;
     private Diagram _diagram;
     private Prepared pending;
+    private final DisplayMouseAdapter displayMouseAdapter = new DisplayMouseAdapter();
 
     public record Prepared(Diagram diagram, Dimension body) {
         public Dimension fullSize() {
@@ -36,8 +37,12 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
 
     // Use a detached diagram and offscreen font metrics, never a live Swing component on a worker.
     public static Prepared prepare(String text) {
+        return prepare(text, new Parser());
+    }
+
+    static Prepared prepare(String text, Parser parser) {
         Diagram diagram = new Diagram();
-        diagram.build(text);
+        diagram.build(text, parser);
         Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
         try {
             setupGraphics(g);
@@ -68,7 +73,6 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
         setFocusable(true);
         setBackground(JBColor.background());
 
-        DisplayMouseAdapter displayMouseAdapter = new DisplayMouseAdapter();
         addMouseListener(displayMouseAdapter);
         _model.addModelTextListener(this);
 
@@ -90,6 +94,7 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
     }
 
     private void setQuery(String query) {
+        displayMouseAdapter.selectedScreenObject = null;
         if (pending == null) {
             _diagram.build(query);
             _initialized = false;
@@ -215,11 +220,7 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
 
     public Dimension getFullSize() {
         Dimension size = getPreferredSize();
-        Dimension headerSize = _displayHeader.getPreferredSize();
-
-        int width = (_diagram.isSingleObject()) ? size.width : Math.min(headerSize.width, size.width);
-        int height = headerSize.height + size.height;
-        return new Dimension(width, height);
+        return new Dimension(size.width, size.height + _diagram.getPreferredHeaderSize().height);
     }
 
     public void saveImageToFile(File file) throws IOException {
@@ -240,7 +241,13 @@ public class Display extends JComponent implements ModelTextListener, Scrollable
         }
 
         public Dimension getPreferredSize() {
-            return _diagram.getPreferredHeaderSize();
+            // JBScrollPane 的顶部区域可能延伸到竖向滚动条上方。
+            // 在主体画布宽度上补足可见宽度差，让顶部与主体同步滚动，并保留末尾自调用的空间。
+            int width = Display.this.getPreferredSize().width;
+            if (getParent() instanceof JViewport header && Display.this.getParent() instanceof JViewport body) {
+                width += Math.max(0, header.getExtentSize().width - body.getExtentSize().width);
+            }
+            return new Dimension(width, _diagram.getPreferredHeaderSize().height);
         }
 
         protected void paintComponent(Graphics g) {

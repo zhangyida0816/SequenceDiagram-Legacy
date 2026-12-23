@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import com.intellij.openapi.diagnostic.Logger;
 import local.sequence.legacy151.Constants;
 import local.sequence.legacy151.generator.ClassDescription;
+import local.sequence.legacy151.generator.CallStack;
 import local.sequence.legacy151.generator.LambdaExprDescription;
 import local.sequence.legacy151.generator.MethodDescription;
 import org.jetbrains.annotations.NotNull;
@@ -26,8 +27,13 @@ public class Parser {
     private int _currentHorizontalSeq = 0;
     private int _currentVerticalSeq = 0;
 
-    public Parser() {
-    }
+    private final boolean restoreTree;
+    private final Deque<CallStack> path = new ArrayDeque<>();
+    private CallStack root;
+
+    public Parser() { this(false); }
+    Parser(boolean restoreTree) { this.restoreTree = restoreTree; }
+    CallStack tree() { return root; }
 
     public void parse(String sequenceStr) throws IOException {
         parse(new PushbackReader(new StringReader(sequenceStr)));
@@ -46,6 +52,7 @@ public class Parser {
             } else if (c == ')') {
                 if (_callInfoStack.size() < 2) throw new IOException("Unexpected closing parenthesis");
                 addReturn();
+                if (restoreTree) path.pop();
             } else {
                 throw new IOException("Unexpected diagram character");
             }
@@ -85,19 +92,35 @@ public class Parser {
         return _objList;
     }
 
+    private static boolean label(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            if (Character.isISOControl(s.charAt(i)) || s.charAt(i) == 0x2028 || s.charAt(i) == 0x2029) return false;
+        }
+        return true;
+    }
+
     private void addCall(String calledMethod) throws IOException {
         com.intellij.openapi.progress.ProgressManager.checkCanceled();
+        // Historical files are not bound by the generator's 1-10 level setting.
+        // Avoid quadratic numbering storage and unsafe recursion on malformed inputs.
+        if (restoreTree && path.size() >= 256) throw new IOException("SDT nesting exceeds 256 levels");
         MethodDescription m = gson.fromJson(calledMethod, MethodDescription.class);
-        if (m == null || !m.isComplete()) throw new IOException("Invalid method record");
+        if (m == null || !m.isComplete() || !label(m.getMethodName())
+                || !label(m.getClassDescription().getClassName())) throw new IOException("Invalid method record");
         boolean isLambda = Objects.equals(m.getMethodName(), Constants.Lambda_Invoke);
 
         if (isLambda) {
             var lambda = gson.fromJson(calledMethod, LambdaExprDescription.class);
-            if (lambda.getEnclosedMethodName() == null || lambda.getEnclosedMethodArgTypes() == null)
+            if (lambda.getEnclosedMethodName() == null || lambda.getEnclosedMethodArgTypes() == null
+                    || lambda.getEnclosedMethodArgTypes().contains(null))
                 throw new IOException("Incomplete lambda");
             m = lambda;
         }
 
+        if (restoreTree) {
+            if (path.isEmpty()) root = new CallStack(m);
+            path.push(path.isEmpty() ? root : path.peek().methodCall(m));
+        }
         ClassDescription c = m.getClassDescription();
         if (_objList.isEmpty()) {
             ObjectInfo objectInfo = new ObjectInfo(ObjectInfo.ACTOR_NAME, new ArrayList<>(), _currentHorizontalSeq);
@@ -187,8 +210,10 @@ public class Parser {
 
     private void skipWhitespace(PushbackReader reader) throws IOException {
 
-        int c = -1;
+        int c;
+        int count = 0;
         while (Character.isWhitespace((char) (c = reader.read()))) {
+            if ((++count & 4095) == 0) com.intellij.openapi.progress.ProgressManager.checkCanceled();
         }
         if (c != -1)
             reader.unread(c);
@@ -201,6 +226,7 @@ public class Parser {
         int braces = 1;
         boolean quoted = false, escaped = false;
         while (braces > 0) {
+            if ((value.length() & 4095) == 0) com.intellij.openapi.progress.ProgressManager.checkCanceled();
             int c = r.read();
             if (c == -1) throw new IOException("Truncated method record");
             value.append((char)c);

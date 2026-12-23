@@ -18,6 +18,8 @@ public class SequenceParamsState implements PersistentStateComponent<SequencePar
     public boolean noConstructors = false;
     public boolean smartInterface = false;
 
+    public static int clampDepth(int value) { return Math.max(1, Math.min(10, value)); }
+
     public SequenceParamsState() {
     }
 
@@ -33,5 +35,6 @@ public class SequenceParamsState implements PersistentStateComponent<SequencePar
     @Override
     public void loadState(@NotNull SequenceParamsState state) {
         XmlSerializerUtil.copyBean(state, this);
+        callDepth = clampDepth(callDepth);
     }
 }

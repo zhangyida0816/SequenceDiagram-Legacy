@@ -14,7 +14,7 @@ public class SequenceSettingsConfigurable implements SearchableConfigurable {
 
     @Override
     public String getDisplayName() {
-        return "SequenceDiagram Legacy 1.5.3";
+        return "SequenceDiagram Legacy 1.5.6.2";
     }
 
     @Override

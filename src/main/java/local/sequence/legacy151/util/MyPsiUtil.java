@@ -18,6 +18,7 @@ public class MyPsiUtil {
     }
 
     public static PsiMethod getEnclosingMethod(PsiFile psiFile, int position) {
+        if (psiFile == null) return null;
         PsiElement psiElement = psiFile.findElementAt(position);
         while (psiElement != null) {
             if (psiElement instanceof PsiMethod)
@@ -28,14 +29,16 @@ public class MyPsiUtil {
     }
 
     public static boolean isInClassFile(PsiElement psiElement) {
-        VirtualFile virtualFile = psiElement.getContainingFile().getVirtualFile();
+        var file = psiElement.getContainingFile();
+        VirtualFile virtualFile = file == null ? null : file.getVirtualFile();
         return virtualFile == null || virtualFile.getName().endsWith(".class");
     }
 
     public static boolean isInJarFileSystem(PsiElement psiElement) {
         if (psiElement == null)
             return false;
-        VirtualFile virtualFile = psiElement.getContainingFile().getVirtualFile();
+        var file = psiElement.getContainingFile();
+        VirtualFile virtualFile = file == null ? null : file.getVirtualFile();
         if (virtualFile == null)
             return true;
         String protocol = virtualFile.getFileSystem().getProtocol();
@@ -72,8 +75,8 @@ public class MyPsiUtil {
         );
     }
 
-    public static boolean isExternal(PsiClass psiClass) {
-        return isInClassFile(psiClass) || isInJarFileSystem(psiClass);
+    public static boolean isExternal(PsiElement declaration) {
+        return isInClassFile(declaration) || isInJarFileSystem(declaration);
     }
 
     public static PsiClass findPsiClass(PsiManager psiManager, String className) {

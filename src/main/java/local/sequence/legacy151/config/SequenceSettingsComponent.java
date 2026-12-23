@@ -2,6 +2,8 @@
 package local.sequence.legacy151.config;
 
 import javax.swing.*;
+import com.intellij.openapi.ui.Messages;
+import com.intellij.ui.ColorChooserService;
 import javax.swing.table.AbstractTableModel;
 import java.awt.*;
 import java.awt.event.ActionEvent;
@@ -71,7 +73,7 @@ public class SequenceSettingsComponent implements ActionListener {
     }
 
     private void handleColor(JButton colorButton) {
-        Color newColor = JColorChooser.showDialog(_mainPanel, colorButton.getText(),
+        Color newColor = ColorChooserService.getInstance().showDialog(_mainPanel, colorButton.getText(),
               colorButton.getBackground());
         if(newColor != null)
             colorButton.setBackground(newColor);
@@ -173,9 +175,9 @@ public class SequenceSettingsComponent implements ActionListener {
                 handleColor(_interfaceColor);
                 break;
             case "addExcludeEntry":
-                String excludeName = JOptionPane.showInputDialog(_mainPanel,
+                String excludeName = Messages.showInputDialog(_mainPanel,
                         "Enter package or class name.\nFor example, \njava.lang.* \njava.util.** \njava.io.PrintStream:", "Exclude Entry",
-                        JOptionPane.PLAIN_MESSAGE);
+                        null);
                 if (excludeName != null && excludeName.trim().length() != 0)
                     _excludeTableModel.addExcludeEntry(excludeName, true);
                 break;
@@ -187,9 +189,9 @@ public class SequenceSettingsComponent implements ActionListener {
                 break;
             }
             case "addColorMapEntry":
-                String regex = JOptionPane.showInputDialog(_mainPanel,
+                String regex = Messages.showInputDialog(_mainPanel,
                         "Enter matcher for package or class name.\nFor example, java.lang.*", "Color Map Entry",
-                        JOptionPane.PLAIN_MESSAGE);
+                        null);
                 if (regex != null && regex.trim().length() != 0)
                     _colorMapTableModel.addColorMapEntry(regex, Color.ORANGE);
                 break;
@@ -273,8 +275,8 @@ public class SequenceSettingsComponent implements ActionListener {
                 case 0:
                     String excludeName = (String)aValue;
                     if(excludeName == null || excludeName.trim().length() == 0) {
-                        JOptionPane.showMessageDialog(_mainPanel, "Name cannot be empty.",
-                              "Error", JOptionPane.ERROR_MESSAGE);
+                        Messages.showErrorDialog(_mainPanel, "Name cannot be empty.",
+                              "Error");
                         return;
                     }
                     excludeEntry.setExcludeName(excludeName);
@@ -374,8 +376,8 @@ public class SequenceSettingsComponent implements ActionListener {
                 case 0:
                     String regex = (String)aValue;
                     if(regex == null || regex.trim().length() == 0) {
-                        JOptionPane.showMessageDialog(_mainPanel, "Matcher cannot be empty.",
-                                "Error", JOptionPane.ERROR_MESSAGE);
+                        Messages.showErrorDialog(_mainPanel, "Matcher cannot be empty.",
+                                "Error");
                         return;
                     }
                     colorMapEntry.setRegex(regex);

@@ -11,13 +11,30 @@ import java.util.Set;
 
 public class CallStack {
     private final MethodDescription _method;
+    private final CallStack root;
+    private int nodes;
     private SmartPsiElementPointer<PsiElement> source;
+    private SmartPsiElementPointer<PsiElement> declaration;
+
+    void rememberDeclaration(PsiElement method) {
+        declaration = SmartPointerManager.getInstance(method.getProject()).createSmartPsiElementPointer(method);
+    }
 
     void remember(PsiElement site) {
         source = SmartPointerManager.getInstance(site.getProject()).createSmartPsiElementPointer(site);
     }
 
     public PsiElement sourceAt(String numbering) {
+        CallStack call = callAt(numbering);
+        return call == null || call.source == null ? null : call.source.getElement();
+    }
+
+    public PsiElement declarationAt(String numbering) {
+        CallStack call = callAt(numbering);
+        return call == null || call.declaration == null ? null : call.declaration.getElement();
+    }
+
+    private CallStack callAt(String numbering) {
         CallStack current = this;
         String[] steps = numbering.split("[.]");
         for (int i = 1; i < steps.length; i++) {
@@ -25,18 +42,20 @@ public class CallStack {
             if (index < 0 || index >= current._calls.size()) return null;
             current = current._calls.get(index);
         }
-        return current.source == null ? null : current.source.getElement();
+        return current;
     }
     private CallStack _parent;
     private final List<CallStack> _calls = new ArrayList<>();
 
     public CallStack(MethodDescription method) {
-        _method = method;
+        this(method, null);
     }
 
     public CallStack(MethodDescription method, CallStack parent) {
         _method = method;
         _parent = parent;
+        root = parent == null ? this : parent.root;
+        if ((++root.nodes & 255) == 0) DiagramTooLargeException.checkHeadroom(root.nodes);
     }
 
     public CallStack methodCall(MethodDescription method) {
@@ -45,7 +64,15 @@ public class CallStack {
         return callStack;
     }
 
+    void removePreview() {
+        if (_parent != null) _parent._calls.remove(this);
+    }
+
     public CallStack merge(CallStack callStack) {
+        if (callStack.root != root) {
+            root.nodes = Math.addExact(root.nodes, callStack.root.nodes);
+            if (root.nodes >= 256) DiagramTooLargeException.checkHeadroom(root.nodes);
+        }
         callStack.setParent(this);
         _calls.add(callStack);
         return this;
@@ -128,7 +155,8 @@ public class CallStack {
             String alias;
             do { alias = "SeqParticipant" + ++id; } while (!used.add(alias));
             entry.setValue(alias);
-            buffer.append("participant \"").append(entry.getKey()).append("\" as ").append(alias).append('\n');
+            buffer.append("participant \"").append(entry.getKey().replace("\"", "<U+0022>"))
+                    .append("\" as ").append(alias).append('\n');
         }
         String classA = names.get(_method.getClassDescription().getClassName());
         String method = _method.getMethodName();

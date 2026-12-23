@@ -7,7 +7,6 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.ThrowableComputable;
 import java.util.function.Supplier;
-import com.intellij.openapi.progress.ProcessCanceledException;
 import local.sequence.legacy151.impl.JavaSequenceNavigable;
 import java.io.IOException;
 import com.intellij.psi.PsiElement;
@@ -25,7 +24,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.psi.KtFunction;
 
 import javax.swing.*;
-import javax.swing.filechooser.FileFilter;
+import com.intellij.openapi.ui.Messages;
+import local.sequence.legacy151.ui.DiagramFiles;
 import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.*;
 import java.io.File;
@@ -54,7 +54,8 @@ public class SequencePanel extends JPanel {
             this.navigable = navigable;
         }
 
-        project = psiMethod == null ? null : psiMethod.getProject();
+        project = psiMethod != null ? psiMethod.getProject()
+                : navigable instanceof JavaSequenceNavigable java ? java.project() : null;
         entry = psiMethod == null ? null : com.intellij.psi.SmartPointerManager.getInstance(project)
                 .createSmartPsiElementPointer(psiMethod);
         _sequenceParams = sequenceParams;
@@ -118,23 +119,16 @@ public class SequencePanel extends JPanel {
 
     private void generate(SequenceParams options) {
         if (entry == null || project.isDisposed()) return;
-        Generated result = background(() -> {
-            var analysis = ReadAction.compute(() -> {
-                PsiElement element = entry.getElement();
-                if (!(element instanceof PsiMethod || element instanceof KtFunction)) return null;
-                IGenerator generator = GeneratorFactory.createGenerator(element.getLanguage(), options);
-                CallStack tree = generator.generate(element);
-                return tree == null ? null : new Analysis(tree,
-                        generator instanceof SequenceGenerator java ? java.stats() : null);
-            });
-            if (analysis == null) return null;
-            String text = analysis.tree().generateSequence();
-            return new Generated(analysis.tree(), text, Display.prepare(text), analysis.stats());
-        });
+        Generated result;
+        try {
+            result = analyze(options);
+        } catch (DiagramTooLargeException error) {
+            showFailure(error.getMessage());
+            return;
+        }
+        if (project.isDisposed()) return;
         if (result == null) {
-            summary.setText("Cannot refresh this diagram. Generate a new diagram from the source method.");
-            summary.setToolTipText(null);
-            summary.setVisible(true);
+            showFailure("Cannot refresh this diagram. Generate a new diagram from the source method.");
             return;
         }
         // Only commit options after a completed analysis and layout.
@@ -147,6 +141,28 @@ public class SequencePanel extends JPanel {
             summary.setText(result.stats().summary(options.getMaxDepth()));
             summary.setToolTipText(result.stats().details());
         }
+    }
+
+    private void showFailure(String message) {
+        summary.setText(message);
+        summary.setToolTipText(null);
+        summary.setVisible(true);
+    }
+
+    private Generated analyze(SequenceParams options) {
+        return background(() -> {
+            var analysis = ReadAction.compute(() -> {
+                PsiElement element = entry.getElement();
+                if (!(element instanceof PsiMethod || element instanceof KtFunction)) return null;
+                IGenerator generator = GeneratorFactory.createGenerator(element.getLanguage(), options);
+                CallStack tree = generator.generate(element);
+                return tree == null ? null : new Analysis(tree,
+                        generator instanceof SequenceGenerator java ? java.stats() : null);
+            });
+            if (analysis == null) return null;
+            String text = analysis.tree().generateSequence();
+            return new Generated(analysis.tree(), text, Display.prepare(text), analysis.stats());
+        });
     }
 
     public String generatePuml() {
@@ -174,6 +190,7 @@ public class SequencePanel extends JPanel {
     }
 
     private void resolveSource(ScreenObject screenObject) {
+        if (project != null && project.isDisposed()) return;
         if (screenObject instanceof DisplayObject) {
             DisplayObject displayObject = (DisplayObject) screenObject;
             gotoClass(displayObject.getObjectInfo());
@@ -195,6 +212,8 @@ public class SequencePanel extends JPanel {
     }
 
     private void gotoMethod(MethodInfo methodInfo) {
+        if (snapshot != null && navigable instanceof JavaSequenceNavigable java
+                && java.openSite(snapshot.declarationAt(methodInfo.getNumbering().getName()))) return;
         String className = methodInfo.getObjectInfo().getFullName();
         String methodName = methodInfo.getRealName();
         List<String> argTypes = methodInfo.getArgTypes();
@@ -274,27 +293,23 @@ public class SequencePanel extends JPanel {
         }
     }
 
-    private boolean approve(File file) {
-        return !file.exists() || JOptionPane.showConfirmDialog(this, "Replace " + file.getName() + "?",
-                "Confirm overwrite", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
-    }
-
-    private void exportImage(File file) throws IOException {
+    private void exportImage() throws IOException {
         String text = _model.getText();
         Color color = _display.getBackground();
         PngExporter exporter = background(() -> new PngExporter(Display.prepare(text), color));
         PngExporter.Mode choice = PngExporter.Mode.ORIGINAL;
         if (!exporter.fits()) {
-            int answer = JOptionPane.showOptionDialog(this,
+            int answer = Messages.showDialog(project,
                     "This image needs " + Math.ceilDiv(exporter.bytes(), 1L << 20) + " MiB for pixels alone.",
-                    "Large diagram", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                    new String[]{"Scale to fit", "Full-size tiles (.zip)", "Cancel"}, "Full-size tiles (.zip)");
+                    "Large Diagram", new String[]{"Scale to fit", "Full-size tiles (.zip)", "Cancel"},
+                    1, Messages.getQuestionIcon());
             if (answer != 0 && answer != 1) return;
             choice = answer == 0 ? PngExporter.Mode.FIT : PngExporter.Mode.TILES;
         }
         File target = choice == PngExporter.Mode.TILES
-                ? new File(file.getParentFile(), file.getName().replaceFirst("(?i)[.]png$", "") + "-tiles.zip") : file;
-        if (!approve(target)) return;
+                ? DiagramFiles.save(project, "Export Full-size PNG Tiles", getTitleName() + "-tiles", "zip")
+                : DiagramFiles.save(project, "Export PNG", getTitleName(), "png");
+        if (target == null) return;
         PngExporter.Mode selected = choice;
         ProgressManager.getInstance().runProcessWithProgressSynchronously(
                 (ThrowableComputable<Void, IOException>) () -> {
@@ -309,30 +324,10 @@ public class SequencePanel extends JPanel {
         }
 
         public void actionPerformed(@NotNull AnActionEvent event) {
-            JFileChooser fileChooser = new JFileChooser();
-            fileChooser.setSelectedFile(new File(getTitleName().replaceAll("\\.", "_") + ".png"));
-            fileChooser.setDialogType(JFileChooser.SAVE_DIALOG);
-            fileChooser.setFileFilter(new FileFilter() {
-                public boolean accept(File f) {
-                    return f.isDirectory() || f.getName().endsWith("png");
-                }
-
-                public String getDescription() {
-                    return "PNG Images";
-                }
-            });
             try {
-                if (fileChooser.showSaveDialog(SequencePanel.this) == JFileChooser.APPROVE_OPTION) {
-                    File selectedFile = fileChooser.getSelectedFile();
-                    if (!selectedFile.getName().endsWith("png"))
-                        selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".png");
-                    exportImage(selectedFile);
-                }
-            } catch (ProcessCanceledException canceled) {
-                throw canceled;
-            } catch (Exception e) {
-                e.printStackTrace();
-                JOptionPane.showMessageDialog(SequencePanel.this, e.getMessage(), "Exception", JOptionPane.ERROR_MESSAGE);
+                exportImage();
+            } catch (IOException | DiagramTooLargeException error) {
+                Messages.showErrorDialog(project, Objects.toString(error.getMessage(), "Write failed"), "Cannot Export Image");
             }
         }
 
@@ -350,13 +345,16 @@ public class SequencePanel extends JPanel {
             Model.Loaded loaded = ProgressManager.getInstance().runProcessWithProgressSynchronously(
                     (ThrowableComputable<Model.Loaded, IOException>) () -> Model.prepareLoad(file),
                     "Opening " + file.getName(), true, project);
+            if (project != null && project.isDisposed()) return false;
             _display.install(loaded);
             _titleName = file.getName();
-            snapshot = null;
-            summary.setVisible(false);
+            snapshot = loaded.tree();
+            summary.setText("Saved diagram • Navigation uses matching project sources. Regenerate from code to refresh.");
+            summary.setToolTipText(null);
+            summary.setVisible(true);
             return true;
         } catch (IOException error) {
-            JOptionPane.showMessageDialog(this, error.getMessage(), "Cannot open diagram", JOptionPane.ERROR_MESSAGE);
+            Messages.showErrorDialog(project, error.getMessage(), "Cannot Open Diagram");
             return false;
         }
     }
@@ -376,24 +374,8 @@ public class SequencePanel extends JPanel {
 
         @Override
         public void actionPerformed(@NotNull AnActionEvent e) {
-            final JFileChooser chooser = new JFileChooser();
-            chooser.setDialogType(JFileChooser.OPEN_DIALOG);
-            chooser.setDialogTitle("Open Diagram");
-            chooser.setFileFilter(new FileFilter() {
-                public boolean accept(File f) {
-                    return f.isDirectory() || f.getName().endsWith("sdt");
-                }
-
-                public String getDescription() {
-                    return "SequenceDiagram (.sdt) File";
-                }
-            });
-            int returnVal = chooser.showOpenDialog(SequencePanel.this);
-            if (returnVal == JFileChooser.APPROVE_OPTION) {
-                File file = chooser.getSelectedFile();
-                loadDiagram(file);
-            }
-
+            File file = DiagramFiles.open(project);
+            if (file != null) loadDiagram(file);
         }
 
         @Override
@@ -413,34 +395,13 @@ public class SequencePanel extends JPanel {
 
         @Override
         public void actionPerformed(@NotNull AnActionEvent event) {
-            JFileChooser fileChooser = new JFileChooser();
-            fileChooser.setSelectedFile(new File(getTitleName().replaceAll("\\.", "_") + ".sdt"));
-            fileChooser.setDialogType(JFileChooser.SAVE_DIALOG);
-            fileChooser.setFileFilter(new FileFilter() {
-                public boolean accept(File f) {
-                    return f.isDirectory() || f.getName().endsWith("sdt");
-                }
-
-                public String getDescription() {
-                    return "SequenceDiagram (.sdt) File";
-                }
-            });
             try {
-                if (fileChooser.showSaveDialog(SequencePanel.this) == JFileChooser.APPROVE_OPTION) {
-                    File selectedFile = fileChooser.getSelectedFile();
-                    if (!selectedFile.getName().endsWith("sdt"))
-                        selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".sdt");
-
-                    if (approve(selectedFile)) {
-                        saveText(selectedFile, _model.getText().stripTrailing() + System.lineSeparator());
-                        _model.saved(selectedFile);
-                    }
-                }
-            } catch (ProcessCanceledException canceled) {
-                throw canceled;
-            } catch (Exception e) {
-                e.printStackTrace();
-                JOptionPane.showMessageDialog(SequencePanel.this, e.getMessage(), "Exception", JOptionPane.ERROR_MESSAGE);
+                File file = DiagramFiles.save(project, "Save Sequence Diagram", getTitleName(), "sdt");
+                if (file == null) return;
+                saveText(file, _model.getText().stripTrailing() + System.lineSeparator());
+                _model.saved(file);
+            } catch (IOException | DiagramTooLargeException error) {
+                Messages.showErrorDialog(project, Objects.toString(error.getMessage(), "Write failed"), "Cannot Save Diagram");
             }
         }
 
@@ -461,34 +422,11 @@ public class SequencePanel extends JPanel {
 
         @Override
         public void actionPerformed(@NotNull AnActionEvent event) {
-            JFileChooser fileChooser = new JFileChooser();
-            fileChooser.setSelectedFile(new File(getTitleName().replaceAll("\\.", "_") + ".puml"));
-            fileChooser.setDialogType(JFileChooser.SAVE_DIALOG);
-            fileChooser.setFileFilter(new FileFilter() {
-                public boolean accept(File f) {
-                    return f.isDirectory() || f.getName().endsWith("puml");
-                }
-
-                public String getDescription() {
-                    return "PlantUML (.puml) File";
-                }
-            });
             try {
-                if (fileChooser.showSaveDialog(SequencePanel.this) == JFileChooser.APPROVE_OPTION) {
-                    File selectedFile = fileChooser.getSelectedFile();
-                    if (!selectedFile.getName().endsWith("puml"))
-                        selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".puml");
-
-                    if (!approve(selectedFile)) return;
-                    String uml = generatePuml();
-
-                    saveText(selectedFile, uml);
-                }
-            } catch (ProcessCanceledException canceled) {
-                throw canceled;
-            } catch (Exception e) {
-                e.printStackTrace();
-                JOptionPane.showMessageDialog(SequencePanel.this, e.getMessage(), "Exception", JOptionPane.ERROR_MESSAGE);
+                File file = DiagramFiles.save(project, "Export PlantUML", getTitleName(), "puml");
+                if (file != null) saveText(file, generatePuml());
+            } catch (IOException | DiagramTooLargeException error) {
+                Messages.showErrorDialog(project, Objects.toString(error.getMessage(), "Write failed"), "Cannot Export PlantUML");
             }
         }
 
@@ -579,9 +517,11 @@ public class SequencePanel extends JPanel {
 
         public void displayMenuForScreenObject(ScreenObject screenObject, int x, int y) {
             DefaultActionGroup actionGroup = new DefaultActionGroup("SequencePopup", true);
-            if (entry == null) return;
             actionGroup.add(new GotoSourceAction(screenObject));
-            if (screenObject instanceof DisplayObject) {
+            if (entry == null) {
+                if (project == null) return;
+                // Historical diagrams have no entry point from which to regenerate.
+            } else if (screenObject instanceof DisplayObject) {
                 DisplayObject displayObject = (DisplayObject) screenObject;
                 if (displayObject.getObjectInfo().hasAttribute(Info.INTERFACE_ATTRIBUTE)) {
                     String className = displayObject.getObjectInfo().getFullName();

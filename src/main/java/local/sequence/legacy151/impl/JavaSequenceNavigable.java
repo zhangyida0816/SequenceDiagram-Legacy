@@ -24,6 +24,8 @@ public class JavaSequenceNavigable implements SequenceNavigable {
         this._project = project;
     }
 
+    public Project project() { return _project; }
+
     public void openClassInEditor(final String className) {
         PsiClass psiClass = MyPsiUtil.findPsiClass(getPsiManager(), className);
         if (psiClass == null)
@@ -50,6 +52,7 @@ public class JavaSequenceNavigable implements SequenceNavigable {
 
         PsiMethod fromPsiMethod = MyPsiUtil.findPsiMethod(getPsiManager(), fromClass, fromMethod, fromArgTypes);
         if (fromPsiMethod == null) {
+            openMethodInEditor(toClass, toMethod, toArgType);
             return;
         }
         PsiMethod toPsiMethod = MyPsiUtil.findPsiMethod(getPsiManager(), toClass, toMethod, toArgType);
@@ -59,6 +62,7 @@ public class JavaSequenceNavigable implements SequenceNavigable {
 
         PsiElement psiElement = MyPsiUtil.findPsiCallExpression(filter, fromPsiMethod, toPsiMethod, callNo);
         if (psiElement == null) {
+            openInEditor(toPsiMethod.getContainingClass(), toPsiMethod);
             return;
         }
         PsiClass containingClass = fromPsiMethod.getContainingClass();

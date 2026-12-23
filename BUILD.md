@@ -1,6 +1,6 @@
-# 构建 Legacy 1.5.3
+# 构建 Legacy 1.5.6.2
 
-上游仓库 https://github.com/Vanco/SequencePlugin ，选用 v1.3.x 分支提交 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78 （2021-07-22，Release for 192-193.*）。上游 build.gradle.kts 的项目版本是 1.5.1，SDK 为 2019.2.4。本地修复分支 legacy/idea-242-1.5.3，由 legacy/idea-242-1.5.2 的 51a74079051e8096d649a19b237bf1d17372cb4a 派生。未改动远端。旧构建文档保存在 BUILD.upstream.md。
+上游仓库 https://github.com/Vanco/SequencePlugin ，选用 v1.3.x 分支提交 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78 （2021-07-22，Release for 192-193.*）。上游 build.gradle.kts 的项目版本是 1.5.1，SDK 为 2019.2.4。本地修复分支 fix/legacy-1.5.6-overlay，由 fix/legacy-1.5.6-drag 的 d5f592d693cd4532655434faefd4f3d2c1ae6096 派生。未改动远端。旧构建文档保存在 BUILD.upstream.md。
 
 ## 从源码构建
 
@@ -15,7 +15,7 @@ $env:JAVA_HOME = 'D:\tools\jdk-21'
 
 ```powershell
 $idea = 'D:\tools\ideaIC-2024.2.1'
-.\gradlew.bat "-PideaHome=$idea" --offline clean test buildPlugin verifyPlugin --continue
+.\gradlew.bat "-PideaHome=$idea" --offline --no-daemon clean test buildPlugin verifyPlugin --continue
 ```
 
 产物位于 build/distributions，JUnit 和验证报告分别在 build/reports/tests 和 build/reports/pluginVerifier。构建不依赖业务工程。不要使用 clean 清理正在运行的开发沙箱。
@@ -28,6 +28,26 @@ $idea = 'D:\tools\ideaIC-2024.2.1'
 .\Test-Zip.ps1 -IdeaHome $idea -JbrHome 'D:\tools\jbr' -GradleHome 'D:\tools\gradle-8.10.2'
 ```
 
-默认执行 60 项。命令末尾追加 -Stress 可额外执行 validation/StressTest.java 的两项测试，检查取消写入与超大 PNG 导出。
+默认执行 250 项，包含使用插件自身面板与两根滚动条的鼠标越界拖动测试。命令末尾追加 -Stress 可额外执行 validation 里的三项测试，检查取消写入、超大 PNG 导出和重复读取字段的分析成本。字段计时写入 build/field-cost.csv。
 
-手动测试可用 runIde 启动独立沙箱，导入 sample-java8 并设置 src 为源码根目录。样例不依赖构建工具，使用 JDK 8 的 javac 编译，入口 demo.Example 和 demo.DelegationDemo。
+## 在 JDK 8 上验证业务样例
+
+仅测试者需要本地 JDK 8。使用 PowerShell 7，命令只为本次调用指定工具目录。
+
+```powershell
+.\Test-Java8.ps1 -Jdk8 'D:\tools\jdk8'
+```
+
+脚本在 build 下新建随机目录，对 validation/dispatch 各例的临时副本加入打印语句。实际用 javac 1.8 编译、运行，逐行核对 runtime8.txt。Gradle 和 ZIP 测试用未插桩的源文件做 PSI 分析，比较叶方法及其顺序，并核对 SDT 重载和 PlantUML 输出。原始 54 例来自 1.5.5 复审，新 24 例的目录以 Extra 开头。
+
+另有五个独立样例，入口为 demo.Example、demo.DelegationDemo、demo.DispatchDemo、demo.StabilityDemo 和 demo.ReleaseDemo。可用 runIde 启动隔离测试工程，导入 sample-java8，设 src 为源码根。指定独立的沙箱目录以免覆盖其他测试。
+
+```powershell
+$box = Join-Path (Get-Location) '.sdk\manual-test'
+$demo = (Resolve-Path 'sample-java8').Path
+.\gradlew.bat --offline "-PideaHome=$idea" "-PsandboxDir=$box" "-PdemoPath=$demo" runIde
+```
+
+runIde 默认会将本次构建的插件写入沙箱。若要专门验证指定的成品 ZIP，可先将其解压至独立沙箱的 IC-2024.2.1/plugins 目录，并在 runIde 命令加上 -x prepareSandbox。请勿对日常使用的 IDE 配置目录运行上述命令。
+
+安装包中只含插件 JAR。SDK、构建工具、示例和测试工具不随插件安装。构建已固定归档排序和时间戳。跨系统、换行符、JDK 或依赖不同仍可能使哈希变化。

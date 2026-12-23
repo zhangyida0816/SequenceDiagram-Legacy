@@ -7,6 +7,23 @@ public final class AnalysisStats {
     int nodes, cycles, limit, unresolved, interfaces, resolved, ambiguous, noMatch;
     private int accessors, external, constructors, privateMethods, excluded;
 
+    void include(AnalysisStats preview) {
+        nodes += preview.nodes;
+        cycles += preview.cycles;
+        limit += preview.limit;
+        unresolved += preview.unresolved;
+        referencesUnresolved += preview.referencesUnresolved;
+        interfaces += preview.interfaces;
+        resolved += preview.resolved;
+        ambiguous += preview.ambiguous;
+        noMatch += preview.noMatch;
+        accessors += preview.accessors;
+        external += preview.external;
+        constructors += preview.constructors;
+        privateMethods += preview.privateMethods;
+        excluded += preview.excluded;
+    }
+
     void filtered(MethodFilter reason) {
         if (reason instanceof NoGetterSetterFilter) accessors++;
         else if (reason instanceof ProjectOnlyFilter) external++;

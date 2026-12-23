@@ -26,6 +26,10 @@ public class SingleMethodFilter implements MethodFilter {
         return true;
     }
 
+    boolean allowsMethod(String className, String methodName, List<String> argTypes) {
+        return !_className.equals(className) || !_methodName.equals(methodName) || !_argTypes.equals(argTypes);
+    }
+
     private boolean isSameClass(PsiClass containingClass) {
         return _className.equals(Constants.ANONYMOUS_CLASS_NAME) &&
               containingClass.getQualifiedName() == null ||

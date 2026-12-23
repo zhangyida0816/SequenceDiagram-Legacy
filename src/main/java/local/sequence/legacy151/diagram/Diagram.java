@@ -18,10 +18,13 @@ public class Diagram {
     }
 
     public void build(String queryString) {
+        build(queryString, new Parser());
+    }
+
+    void build(String queryString, Parser p) {
         _objectLifeLines = new ArrayList<>();
         _links = new ArrayList<>();
 
-        Parser p = new Parser();
         try {
             p.parse(queryString);
         } catch (IOException | com.google.gson.JsonParseException error) {
@@ -36,6 +39,7 @@ public class Diagram {
         List<Link> theDisplayLinks = p.getLinks();
         int seq = 0;
         for (Link link : theDisplayLinks) {
+            com.intellij.openapi.progress.ProgressManager.checkCanceled();
             int fromSeq = link.getFrom().getSeq();
             int toSeq = link.getTo().getSeq();
             DisplayObject fromObj = _objectLifeLines.get(fromSeq);
@@ -91,6 +95,7 @@ public class Diagram {
             if(LOGGER.isDebugEnabled())
                 LOGGER.debug("Laying out " + obj);
             for (DisplayLink call : obj.getCalls()) {
+                com.intellij.openapi.progress.ProgressManager.checkCanceled();
                 int availableGap;
                 if (call.isSelfCall()) {
                     if (i == _objectLifeLines.size() - 1) {
@@ -114,6 +119,7 @@ public class Diagram {
                     if (call.getTo().getSeq() < startJ)
                         startJ = call.getTo().getSeq() + 1;
                     for (int j = startJ; j < _objectLifeLines.size(); ++j) {
+                        if ((j & 255) == 0) com.intellij.openapi.progress.ProgressManager.checkCanceled();
                         (_objectLifeLines.get(j)).translate(offset);
                     }
                 }
@@ -155,7 +161,7 @@ public class Diagram {
             int preferredHeight = displayObjectInfo.getPreferredHeaderHeight();
             if (maxHeight < preferredHeight)
                 maxHeight = preferredHeight;
-            width += displayObjectInfo.getPreferredHeaderWidth();
+            width = Math.max(width, displayObjectInfo.getPreferredHeaderWidth());
         }
         return new Dimension(width, maxHeight);
     }

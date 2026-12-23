@@ -88,7 +88,7 @@ public class SequenceParams {
     }
 
     public void setMaxDepth(int maxDepth) {
-        this._maxDepth = Math.max(1, Math.min(10, maxDepth));
+        this._maxDepth = SequenceParamsState.clampDepth(maxDepth);
     }
 
     public boolean isNotAllowRecursion() {

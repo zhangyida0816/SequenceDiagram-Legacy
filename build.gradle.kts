@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "local.sequence.legacy151"
-version = "1.5.3"
+version = "1.5.6.2"
 java { toolchain.languageVersion.set(JavaLanguageVersion.of(21)) }
 
 repositories {
@@ -45,8 +45,13 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.add("-Xlint:deprecation")
 }
+// Identical SDK, tools and inputs should yield an identical distribution ZIP.
+tasks.withType<AbstractArchiveTask>().configureEach {
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
 tasks.jar { from(listOf("LICENSE", "LICENSE-APACHE-2.0.txt", "NOTICE.txt")) { into("META-INF") } }
-tasks.buildPlugin { archiveFileName.set("SequenceDiagram-Legacy-1.5.3-IDEA2024.2.zip") }
+tasks.buildPlugin { archiveFileName.set("SequenceDiagram-Legacy-1.5.6.2-IDEA2024.2.zip") }
 tasks.named("publishPlugin") { enabled = false }
 tasks.test {
     maxHeapSize = "2g"

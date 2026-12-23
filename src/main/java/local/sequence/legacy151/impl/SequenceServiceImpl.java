@@ -23,18 +23,20 @@ public class SequenceServiceImpl implements SequenceService {
 //    private static final Icon S_ICON = SequenceLegacy151Icons.SEQUENCE_ICON_13;
 
     private final Project _project;
-    private final ToolWindow _toolWindow;
 
     public SequenceServiceImpl(Project project) {
 
         _project = project;
-        _toolWindow = ToolWindowManager.getInstance(_project).getToolWindow(PLUGIN_NAME);
 
     }
 
     @Override
     public void showSequence(@NotNull SequenceParams params, @NotNull PsiElement psiElement) {
 
+        if (_project.isDisposed() || !psiElement.isValid()) return;
+        var manager = ToolWindowManager.getInstance(_project);
+        ToolWindow window = manager.getToolWindow(PLUGIN_NAME);
+        if (window == null) return;
         SequenceNavigable navigable = new EmptySequenceNavigable();
 
         if (psiElement.getLanguage().is(JavaLanguage.INSTANCE)) {
@@ -45,17 +47,19 @@ public class SequenceServiceImpl implements SequenceService {
 
         final SequencePanel sequencePanel = new SequencePanel(navigable, psiElement, params);
         Runnable postAction = () -> {
+            if (_project.isDisposed() || manager.getToolWindow(PLUGIN_NAME) != window) return;
             sequencePanel.generate();
-            addSequencePanel(sequencePanel);
+            if (!_project.isDisposed() && manager.getToolWindow(PLUGIN_NAME) == window)
+                addSequencePanel(window, sequencePanel);
         };
-        if (_toolWindow.isActive())
-            _toolWindow.show(postAction);
+        if (window.isActive())
+            window.show(postAction);
         else
-            _toolWindow.activate(postAction);
+            window.activate(postAction);
     }
 
-    private void addSequencePanel(final SequencePanel sequencePanel) {
-        ContentManager contentManager = _toolWindow.getContentManager();
+    private void addSequencePanel(ToolWindow window, final SequencePanel sequencePanel) {
+        ContentManager contentManager = window.getContentManager();
         final Content content =  contentManager.getFactory().createContent(sequencePanel, sequencePanel.getTitleName(), false);
         contentManager.addContent(content);
         contentManager.setSelectedContent(content);
