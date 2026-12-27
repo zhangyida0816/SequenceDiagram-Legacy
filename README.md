@@ -1,4 +1,6 @@
-# SequenceDiagram Legacy 1.5.6.2
+# SequenceDiagram Legacy 1.5.6.3
+
+JetBrains Marketplace 使用独立名称 Legacy Java Sequence Builder，仍沿用原有插件 ID 和界面入口，原 1.5.6.2 工具窗口及菜单名称保持不变，防止已有布局和设置受影响。此次仅更新发行元数据和图标，功能沿用 1.5.6.2。非 VanStudio 官方产品或当前商业 SequenceDiagram 的扩展。
 
 适用于 Windows 上的 IntelliJ IDEA 2024.2.1（实测 Community IC-242.21829.142）。原作者为 VanStudio。本版基于 [SequencePlugin 1.5.1 源码](https://github.com/Vanco/SequencePlugin/tree/f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78) 维护，属于非官方兼容分支。保留 Apache License 2.0、原始署名与说明，见 LICENSE、LICENSE-APACHE-2.0.txt 和 NOTICE.txt。
 
@@ -6,8 +8,8 @@
 
 ## 安装或升级
 
-1. 在 IDEA 打开 **Settings → Plugins → 齿轮 → Install Plugin from Disk**。选择 **SequenceDiagram-Legacy-1.5.6.2-IDEA2024.2.zip**，确认后重启。保留 ZIP 原样，另一个带 source 的 ZIP 仅供开发。
-2. 已安装 Legacy 1.5.1 至 1.5.6.1 的用户直接升级。插件 ID 仍为 `local.sequence.legacy151`，沿用已有设置。确认工具窗口和菜单标注 **Legacy 1.5.6.2**。已有 SDT 可直接打开，滚动对齐修复无需重新生成。
+1. 在 IDEA 打开 **Settings → Plugins → 齿轮 → Install Plugin from Disk**。选择 **SequenceDiagram-Legacy-1.5.6.3-IDEA2024.2.zip**，确认后重启。保留 ZIP 原样，另一个带 source 的 ZIP 仅供开发。
+2. 已安装 Legacy 1.5.1 至 1.5.6.2 的用户直接升级。插件 ID 仍为 `local.sequence.legacy151`，沿用已有设置。确认工具窗口和菜单标注 **Legacy 1.5.6.2**。已有 SDT 可直接打开，滚动对齐修复无需重新生成。
 3. 启用 IDEA 自带的 Java 和 Kotlin 插件，并使用 Kotlin K1 模式。业务项目继续使用 JDK 8。插件在 IDEA 自带的 JBR 中运行，使用者无需另装 JDK 21，也无需账号、订阅或在线服务。
 4. Legacy 与 Community 的 ID、类名、设置文件均隔离。若此前已因 `local.sequence.community` 重复注册而无法启动，先退出 IDEA，只将旧 **SequenceDiagram-Community** 目录移出 2024.2 对应的 plugins 目录并备份。不要重置整个 IDE。Legacy 升级不会修复其他插件之间已有的冲突。对比结果时可暂时禁用其他同类插件，避免选错菜单。
 5. 如需回退，先保存图和设置，卸载本版后用相同流程安装之前保存的 Legacy ZIP。请勿在插件目录同时放多份同 ID 的 Legacy。

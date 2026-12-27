@@ -1,5 +1,12 @@
 # SequenceDiagram Changelog
 
+## 1.5.6.3
+
+- Independent Marketplace listing name and original icon, with upstream Apache-2.0 attribution retained.
+- Retains the 1.5.6.2 plugin ID, UI entry points and runtime behavior.
+
+# SequenceDiagram Changelog
+
 ## 1.5.6.2 Legacy for IDEA 2024.2.1 (2026-12-23)
 
 - 修复竖向滚动条占用画布空间时，拖到最右端仍偏移一个滚动条宽度的问题。根据实际可见宽度差调整顶部，不改图本身的宽度和导出尺寸。

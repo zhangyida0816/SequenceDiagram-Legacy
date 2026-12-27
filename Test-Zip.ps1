@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$JbrHome,
     [Parameter(Mandatory)][string]$GradleHome,
     [switch]$Stress,
-    [string]$Zip = 'build/distributions/SequenceDiagram-Legacy-1.5.6.2-IDEA2024.2.zip'
+    [string]$Zip = 'build/distributions/SequenceDiagram-Legacy-1.5.6.3-IDEA2024.2.zip'
 )
 $ErrorActionPreference = 'Stop'
 $IdeaHome = (Resolve-Path -LiteralPath $IdeaHome).Path
