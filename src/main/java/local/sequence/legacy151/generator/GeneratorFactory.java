@@ -2,14 +2,14 @@
 package local.sequence.legacy151.generator;
 
 import com.intellij.lang.Language;
-import org.jetbrains.kotlin.idea.KotlinLanguage;
+import com.intellij.lang.java.JavaLanguage;
 
 public class GeneratorFactory {
 
     public static IGenerator createGenerator(Language language, SequenceParams params) {
-        if (language.is(KotlinLanguage.INSTANCE)) {
-            return new KtSequenceGenerator(params);
+        if (!language.is(JavaLanguage.INSTANCE)) {
+            throw new IllegalArgumentException("Only Java source is supported in this compatibility build");
         }
-        return  new SequenceGenerator(params);
+        return new SequenceGenerator(params);
     }
 }

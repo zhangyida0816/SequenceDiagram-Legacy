@@ -6,8 +6,6 @@ import local.sequence.legacy151.generator.*;
 import local.sequence.legacy151.generator.filters.*;
 import local.sequence.legacy151.impl.JavaSequenceNavigable;
 import local.sequence.legacy151.util.MyPsiUtil;
-import org.jetbrains.kotlin.psi.KtFile;
-import org.jetbrains.kotlin.psi.KtNamedFunction;
 
 import java.awt.Color;
 import java.io.IOException;
@@ -23,64 +21,9 @@ public class ReleaseReadinessTest extends LightJavaCodeInsightFixtureTestCase {
         return Files.createDirectories(Path.of("build", "release-surface", getName()));
     }
 
-    private CallStack kotlin(String code, SequenceParams params) throws Exception {
-        var file = (KtFile) myFixture.configureByText("Entry.kt", "package surface\n" + code);
-        var tree = new KtSequenceGenerator(params).generate((KtNamedFunction) file.getDeclarations().getFirst());
-        assertFalse(Display.prepare(tree.generateSequence()).diagram().isEmpty());
-        Files.writeString(folder().resolve("actual.puml"), tree.generatePuml());
-        return tree;
-    }
-
     private List<String> names(CallStack tree) {
         return tree.generatePuml().lines().filter(s -> s.contains(" -> "))
                 .map(s -> s.substring(s.indexOf(" : ") + 3)).toList();
-    }
-
-    public void testKotlinLocalClassAndFunction() throws Exception {
-        var tree = kotlin("fun entry(){ class Local {fun unused(){bad()}}; fun other(){bad()}; ok() }\n" +
-                "fun bad(){}\nfun ok(){}", SequenceParams.fromSettings());
-        assertEquals(List.of("entry", "ok"), names(tree));
-        assertEquals("ok()", tree.sourceAt("1.1").getText());
-    }
-
-    public void testKotlinPrivateFilter() throws Exception {
-        var params = SequenceParams.fromSettings();
-        params.exclude(new NoPrivateMethodsFilter(true));
-        var tree = kotlin("fun entry(){ hidden(); visible() }\nprivate fun hidden(){}\nfun visible(){}", params);
-        assertEquals(List.of("entry", "visible"), names(tree));
-    }
-
-    public void testKotlinConstructorFilter() throws Exception {
-        var params = SequenceParams.fromSettings();
-        params.exclude(new NoConstructorsFilter(true));
-        var tree = kotlin("fun entry(){ Example(); Two(4); visible() }\nclass Example\n" +
-                "class Two(val n:Int)\nfun visible(){}", params);
-        assertEquals(List.of("entry", "visible"), names(tree));
-    }
-
-    public void testKotlinSameNameLocalFunctions() throws Exception {
-        var tree = kotlin("fun entry(){ fun go(){ fun go(){leaf()}; go() }; go() }\nfun leaf(){}",
-                SequenceParams.fromSettings());
-        assertEquals(List.of("entry", "go", "go", "leaf"), names(tree));
-    }
-
-    public void testKotlinDefaultsOnlyWhenOmitted() throws Exception {
-        var tree = kotlin("fun entry(){ send(7); send(); send(n=3) }\n" +
-                "fun send(n:Int=defaultValue()){visible()}\nfun defaultValue():Int=0\nfun visible(){}",
-                SequenceParams.fromSettings());
-        assertEquals(List.of("entry","send","visible","send","defaultValue","visible","send","visible"), names(tree));
-    }
-
-    public void testKotlinTrueRecursion() throws Exception {
-        var tree = kotlin("fun entry(){ loop() }\nfun loop(){loop(); after()}\nfun after(){}",
-                SequenceParams.fromSettings());
-        assertEquals(List.of("entry", "loop", "after"), names(tree));
-    }
-
-    public void testKotlinActualConstructorInitializer() throws Exception {
-        var tree = kotlin("fun entry(){ Example() }\nclass Example { init {leaf()} }\nfun leaf(){}",
-                SequenceParams.fromSettings());
-        assertEquals(List.of("entry", "new", "leaf"), names(tree));
     }
 
     public void testJavaSourceOrderAndPointers() {
@@ -169,28 +112,6 @@ public class ReleaseReadinessTest extends LightJavaCodeInsightFixtureTestCase {
         assertEquals(List.of("redLeaf","blueLeaf","childLeaf","childLeaf","childLeaf","getterLeaf","parentLeaf","blueLeaf"),
                 names(tree).stream().filter(n -> n.endsWith("Leaf")).toList());
         assertTrue(g.stats().summary(10).contains("Cycles 0"));
-    }
-
-    public void testKotlinPackageExclude() throws Exception {
-        var params = SequenceParams.fromSettings();
-        params.exclude(new PackageFilter("surface", false));
-        assertEquals(List.of("entry"), names(kotlin("fun entry(){ excluded() }\nfun excluded(){}", params)));
-    }
-
-    public void testKotlinClassExcludeWithConstructor() throws Exception {
-        var params = SequenceParams.fromSettings();
-        params.exclude(new SingleClassFilter("surface.Box"));
-        var tree = kotlin("fun entry(){ Box(1).call(); visible() }\nclass Box(val n:Int){fun call(){}}\nfun visible(){}", params);
-        assertEquals(List.of("entry","visible"), names(tree));
-    }
-
-    public void testKotlinOverloadExcludeAndDeclaration() throws Exception {
-        var params = SequenceParams.fromSettings();
-        params.exclude(new SingleMethodFilter("surface.Entry_kt","send",List.of("Int")));
-        var tree = kotlin("fun entry(){ send(1); send() }\nfun send(n:Int){}\nfun send(){}", params);
-        assertEquals(List.of("entry","send"), names(tree));
-        assertEquals("send()", tree.sourceAt("1.1").getText());
-        assertEquals("fun send(){}", tree.declarationAt("1.1").getText());
     }
 
     public void testHeaderFitsContent() {

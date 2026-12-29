@@ -21,7 +21,6 @@ import local.sequence.legacy151.generator.filters.*;
 import local.sequence.legacy151.impl.EmptySequenceNavigable;
 import local.sequence.legacy151.ui.MyButtonlessScrollBarUI;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.kotlin.psi.KtFunction;
 
 import javax.swing.*;
 import com.intellij.openapi.ui.Messages;
@@ -153,7 +152,7 @@ public class SequencePanel extends JPanel {
         return background(() -> {
             var analysis = ReadAction.compute(() -> {
                 PsiElement element = entry.getElement();
-                if (!(element instanceof PsiMethod || element instanceof KtFunction)) return null;
+                if (!(element instanceof PsiMethod)) return null;
                 IGenerator generator = GeneratorFactory.createGenerator(element.getLanguage(), options);
                 CallStack tree = generator.generate(element);
                 return tree == null ? null : new Analysis(tree,

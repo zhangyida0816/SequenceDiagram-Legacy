@@ -136,15 +136,6 @@ public class StabilityTest extends LightJavaCodeInsightFixtureTestCase {
         String s=diagram("void entry(){Port p=new Blue();Port q=p;q.go();}}"+PORT);
         assertTrue(s,has(s,"blueLeaf")&&!has(s,"redLeaf"));
     }
-    public void testKotlinAnonymousFunction() throws Exception {
-        String code="package audit\nfun leaf(){}\nfun entry(){ val action = fun() { leaf() }; action() }";
-        Files.writeString(evidence("Entry.kt"),code);
-        var file=(org.jetbrains.kotlin.psi.KtFile) myFixture.configureByText("Entry.kt",code);
-        var entry=(org.jetbrains.kotlin.psi.KtNamedFunction)file.getDeclarations().get(1);
-        var tree=new KtSequenceGenerator(options(10,true)).generate(entry);
-        Files.writeString(evidence("result.sdt"),tree.generateSequence());
-        assertFalse(Display.prepare(tree.generateSequence()).diagram().isEmpty());
-    }
     public void testJavaDefaultControl() throws Exception {
         String s=diagram("void entry(){Job j=new Worker();j.reset();}} interface Job{void run();default void reset(){rightLeaf();}default void rightLeaf(){}} class Worker implements Job{public void run(){}}");
         assertTrue(s,has(s,"rightLeaf"));

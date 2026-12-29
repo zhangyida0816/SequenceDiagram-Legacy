@@ -12,21 +12,6 @@ import java.awt.Color;
 public class EdgeTest extends LightJavaCodeInsightFixtureTestCase {
     @Override protected com.intellij.testFramework.LightProjectDescriptor getProjectDescriptor() { return JAVA_8; }
 
-    public void testKotlinToJavaDepth() {
-        myFixture.addClass("package cross; public class Worker { public static void start(){step();} static void step(){leaf();} static void leaf(){} }");
-        var file = (org.jetbrains.kotlin.psi.KtFile) myFixture.configureByText("Entry.kt",
-                "package cross\nfun entry(){ Worker.start() }");
-        var entry = (org.jetbrains.kotlin.psi.KtNamedFunction) file.getDeclarations().getFirst();
-        for (int depth : new int[]{1,2,3}) {
-            var options = SequenceParams.fromSettings();
-            options.setMaxDepth(depth);
-            var stack = new KtSequenceGenerator(options).generate(entry);
-            assertEquals(stack.generatePuml(), depth + 1L, stack.generateText().lines().count());
-            assertEquals(depth == 3,stack.generatePuml().contains(" : leaf"));
-            assertFalse(Display.prepare(stack.generateSequence()).diagram().isEmpty());
-        }
-    }
-
     public void testDistinctAliases() {
         myFixture.addClass("package a; public class Service {public static void send(){}}");
         myFixture.addClass("package b; public class Service {public static void send(){}}");

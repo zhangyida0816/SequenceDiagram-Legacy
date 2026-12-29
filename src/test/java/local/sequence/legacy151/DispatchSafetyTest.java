@@ -5,7 +5,6 @@ import local.sequence.legacy151.config.SequenceParamsState;
 import local.sequence.legacy151.generator.SequenceGenerator;
 import local.sequence.legacy151.generator.SequenceParams;
 import local.sequence.legacy151.generator.filters.NoConstructorsFilter;
-import local.sequence.legacy151.generator.KtSequenceGenerator;
 import local.sequence.legacy151.diagram.Display;
 
 import java.util.List;
@@ -138,14 +137,6 @@ public class DispatchSafetyTest extends LightJavaCodeInsightFixtureTestCase {
         var result=calls("void entry(){Task a=()->bad();Task b=(a);Task c=b;c.clear();}void bad(){}}" +
                 "interface Task{void run();default void clear(){ok();}default void ok(){}}",options());
         assertTrue(result.toString(),result.contains("ok")&&!result.contains("bad"));
-    }
-
-    public void testKotlinCalledLocal() {
-        var file=(org.jetbrains.kotlin.psi.KtFile)myFixture.configureByText("Local.kt",
-                "package safety\nfun leaf(){}\nfun entry(){ fun nested(){ leaf() }; nested() }");
-        var entry=(org.jetbrains.kotlin.psi.KtNamedFunction)file.getDeclarations().get(1);
-        String uml=new KtSequenceGenerator(options()).generate(entry).generatePuml();
-        assertEquals(uml,1L,uml.lines().filter(l->l.endsWith(" : leaf")).count());
     }
 
     public void testPersistedDepth() {

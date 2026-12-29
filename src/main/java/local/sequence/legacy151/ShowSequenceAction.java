@@ -19,8 +19,6 @@ import local.sequence.legacy151.generator.SequenceParams;
 import local.sequence.legacy151.util.MyPsiUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.kotlin.idea.KotlinLanguage;
-import org.jetbrains.kotlin.psi.KtFunction;
 
 import java.util.Arrays;
 
@@ -38,7 +36,7 @@ public class ShowSequenceAction extends AnAction {
     }
 
     /**
-     * Enable or disable the menu base on file type. Current only java file will enable the menu.
+     * Enable or disable the menu base on file type. Only Java files enable the menu.
      *
      * @param event event
      */
@@ -53,11 +51,8 @@ public class ShowSequenceAction extends AnAction {
     }
 
     private boolean isEnabled(PsiElement psiElement) {
-        // only JAVA or Kotlin will enable the generator.
-        return psiElement != null
-                && (psiElement.getLanguage().is(JavaLanguage.INSTANCE)
-                || psiElement.getLanguage().is(KotlinLanguage.INSTANCE)
-        );
+        // This compatibility build intentionally enables Java only.
+        return psiElement != null && psiElement.getLanguage().is(JavaLanguage.INSTANCE);
     }
 
     public void actionPerformed(@NotNull AnActionEvent event) {
@@ -104,9 +99,6 @@ public class ShowSequenceAction extends AnAction {
         } else if (psiElement instanceof PsiMethod) {
             PsiMethod method = (PsiMethod) psiElement;
             plugin.showSequence(params, method);
-        } else if (psiElement instanceof KtFunction) {
-            // generate kotlin function
-            plugin.showSequence(params, psiElement);
         }
 
     }

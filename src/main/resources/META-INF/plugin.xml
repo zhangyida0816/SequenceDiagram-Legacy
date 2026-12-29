@@ -8,25 +8,20 @@
 <li>Customize call depth (1–10), class filters, and interface implementation choices.</li>
 <li>Save and reopen SDT diagrams, export PNG images and PlantUML text, and navigate to Java sources.</li>
 </ul>
-<p>Designed for IntelliJ IDEA 2024.2. Static analysis cannot resolve every runtime target. Experimental Kotlin K1 support is included; Kotlin K2 is not supported.</p>
+<p>Designed for IntelliJ IDEA 2024.3 and later. This compatibility release supports Java; experimental Kotlin K1 remains in version 1.5.6.3 for IDEA 2024.2. Static analysis cannot resolve every runtime target.</p>
 <p>This is an independent, unofficial compatibility fork of the 2021 Apache-2.0-licensed SequencePlugin 1.5.1 by VanStudio/Vanco (original work by Kentaur). It is not affiliated with or an extension of the current commercial SequenceDiagram products.</p>
 <p><a href="https://github.com/zhangyida0816/SequenceDiagram-Legacy">Source code, documentation and issue tracker</a> · <a href="https://github.com/Vanco/SequencePlugin/tree/f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78">Original open-source basis</a>.</p>
 ]]></description>
-    <version>1.5.6.3</version>
+    <version>1.5.6.4</version>
     <vendor url="https://github.com/zhangyida0816/SequenceDiagram-Legacy">Yida Zhang</vendor>
-    <idea-version since-build="242" until-build="242.*"/>
+    <idea-version since-build="243" until-build="263.*"/>
 
     <depends>com.intellij.modules.platform</depends>
 
     <depends>com.intellij.modules.java</depends>
 
-    <depends>org.jetbrains.kotlin</depends>
-
     <depends>com.intellij.java</depends>
-    <extensions defaultExtensionNs="org.jetbrains.kotlin">
-        <supportsKotlinPluginMode supportsK1="true" supportsK2="false"/>
-    </extensions>
-    <change-notes>Initial Marketplace packaging under an independent name and original icon. The plugin ID and existing diagram functionality are unchanged from 1.5.6.2.</change-notes>
+    <change-notes>Compatibility release for newer IDEA builds. Removes dependence on obsolete Kotlin K1 internal APIs; Java code analysis, diagram export, navigation and the existing plugin ID, settings and file format are retained. For IDEA 2024.2 and experimental Kotlin K1 use version 1.5.6.3.</change-notes>
 
     <actions>
         <action id="SequenceLegacy151.ShowDiagram" class="local.sequence.legacy151.ShowSequenceAction"

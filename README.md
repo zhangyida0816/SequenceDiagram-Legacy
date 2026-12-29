@@ -1,4 +1,17 @@
-# SequenceDiagram Legacy 1.5.6.3
+# SequenceDiagram Legacy 1.5.6.4
+
+## Compatibility update
+
+| IDEA release line | Plugin version | Language |
+| --- | --- | --- |
+| 2024.2 (242.*) | [1.5.6.3 (original release source)](https://github.com/zhangyida0816/SequenceDiagram-Legacy/tree/dcfe8e6588f5193947d27932f9e40d58e11f7f7c) | Java + experimental Kotlin K1 |
+| 2024.3–2026.3 (243–263.*) | 1.5.6.4 Java compatibility candidate | Java |
+
+This update removes the dependency on Kotlin K1 internal resolution APIs that are absent in modern IDEA releases. Existing Java sequence-diagram functionality, settings, keymap, SDT files, plugin ID and Apache-2.0 attribution are retained. Java 8 projects continue to use JDK 8; the plugin itself runs on the IDE's JBR.
+
+The compatibility matrix checks actual IDE builds with JetBrains Plugin Verifier; see the GitHub Actions **IDEA compatibility matrix** for verified results. Range declarations are not by themselves proof of runtime compatibility. Use the Marketplace version matched to your IDE. Version 1.5.6.3 remains available for 2024.2; experimental Kotlin K1 is supported only in that release. Kotlin K2 is not supported in the newer package.
+
+The historical installation and feature guide below describes the 2024.2 release; on modern IDEA, install the 1.5.6.4 Java ZIP instead and omit Kotlin-specific instructions.
 
 JetBrains Marketplace 使用独立名称 Legacy Java Sequence Builder，仍沿用原有插件 ID 和界面入口，原 1.5.6.2 工具窗口及菜单名称保持不变，防止已有布局和设置受影响。此次仅更新发行元数据和图标，功能沿用 1.5.6.2。非 VanStudio 官方产品或当前商业 SequenceDiagram 的扩展。
 

@@ -36,6 +36,17 @@ public class LegacyTest extends LightJavaCodeInsightFixtureTestCase {
     private CallStack tree(String name, SequenceParams p) {
         return new SequenceGenerator(p).generate(example.findMethodsByName(name, false)[0]);
     }
+    public void testModernGeneratorAcceptsJavaOnly() {
+        var params = options(5);
+        assertTrue(GeneratorFactory.createGenerator(com.intellij.lang.java.JavaLanguage.INSTANCE, params) instanceof SequenceGenerator);
+        try {
+            GeneratorFactory.createGenerator(com.intellij.lang.Language.ANY, params);
+            fail("Non-Java language must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Only Java"));
+        }
+    }
+
     public void testOrdinaryDepth() {
         for (int n : new int[]{1,5,10}) {
             var tree = tree("step0", options(n));

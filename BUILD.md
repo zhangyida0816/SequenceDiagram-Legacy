@@ -1,3 +1,16 @@
+# Building 1.5.6.4
+
+Compile against IDEA Community 2024.2.1 using JDK 21 (the oldest maintained SDK). Run the Java regression suite with the temporary 242 test descriptor, and then build the actual 243–263.* distribution with the default release descriptor:
+
+```sh
+./gradlew -PcompatSince=242 test
+./gradlew buildPlugin
+```
+
+The release ZIP is `build/distributions/SequenceDiagram-Legacy-1.5.6.4-Java.zip`. The GitHub Actions matrix uses the exact release artifact from its build job across all target release lines, verifies downloaded official IDE checksums, checks each IDE build number, and fails on unresolved compatibility problems. The previous legacy source is retained at commit `dcfe8e6588f5193947d27932f9e40d58e11f7f7c` for building 1.5.6.3 with experimental Kotlin K1 support.
+
+The following previous instructions apply to the 2024.2 release.
+
 # 构建 Legacy 1.5.6.2
 
 上游仓库 https://github.com/Vanco/SequencePlugin ，选用 v1.3.x 分支提交 f3c0c552c4d325d9c81bb06f704cebf7a7c4fb78 （2021-07-22，Release for 192-193.*）。上游 build.gradle.kts 的项目版本是 1.5.1，SDK 为 2019.2.4。本地修复分支 fix/legacy-1.5.6-overlay，由 fix/legacy-1.5.6-drag 的 d5f592d693cd4532655434faefd4f3d2c1ae6096 派生。未改动远端。旧构建文档保存在 BUILD.upstream.md。

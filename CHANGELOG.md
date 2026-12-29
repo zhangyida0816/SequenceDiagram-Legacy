@@ -1,5 +1,11 @@
 # SequenceDiagram Changelog
 
+## 1.5.6.4 — Java compatibility update
+
+- Target IDEA build lines 243–263 with Java sequence-diagram functionality retained.
+- Remove obsolete Kotlin K1 dependency and prevent non-Java diagrams in this release. Version 1.5.6.3 remains the 242 release with experimental K1.
+- Add a CI verification matrix for actual stable IDE builds; do not publish until compatible verdicts are confirmed.
+
 ## 1.5.6.3
 
 - Independent Marketplace listing name and original icon, with upstream Apache-2.0 attribution retained.

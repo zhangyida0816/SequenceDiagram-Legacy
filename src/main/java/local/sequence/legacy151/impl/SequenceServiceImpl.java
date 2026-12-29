@@ -13,7 +13,6 @@ import local.sequence.legacy151.SequencePanel;
 import local.sequence.legacy151.SequenceService;
 import local.sequence.legacy151.generator.SequenceParams;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.kotlin.idea.KotlinLanguage;
 
 /**
  * &copy; fanhuagang@gmail.com
@@ -33,17 +32,12 @@ public class SequenceServiceImpl implements SequenceService {
     @Override
     public void showSequence(@NotNull SequenceParams params, @NotNull PsiElement psiElement) {
 
-        if (_project.isDisposed() || !psiElement.isValid()) return;
+        if (_project.isDisposed() || !psiElement.isValid()
+                || !psiElement.getLanguage().is(JavaLanguage.INSTANCE)) return;
         var manager = ToolWindowManager.getInstance(_project);
         ToolWindow window = manager.getToolWindow(PLUGIN_NAME);
         if (window == null) return;
-        SequenceNavigable navigable = new EmptySequenceNavigable();
-
-        if (psiElement.getLanguage().is(JavaLanguage.INSTANCE)) {
-            navigable = new JavaSequenceNavigable(_project);
-        } else if (psiElement.getLanguage().is(KotlinLanguage.INSTANCE)) {
-            navigable = new KotlinSequenceNavigable(_project);
-        }
+        SequenceNavigable navigable = new JavaSequenceNavigable(_project);
 
         final SequencePanel sequencePanel = new SequencePanel(navigable, psiElement, params);
         Runnable postAction = () -> {

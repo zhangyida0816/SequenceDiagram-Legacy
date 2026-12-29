@@ -1,0 +1,168 @@
+name: IDEA compatibility matrix
+
+on:
+  push:
+    branches: [main, compat/idea-2024.3-plus]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sequence-compat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Java regression tests against lowest compile SDK
+        run: bash ./gradlew --no-daemon -PcompatSince=242 test
+      - name: Build actual 243+ plugin package
+        run: |
+          bash ./gradlew --no-daemon buildPlugin
+          cd build/distributions
+          sha256sum SequenceDiagram-Legacy-1.5.6.4-Java.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sequence-1.5.6.4-release-candidate
+          path: |
+            build/distributions/SequenceDiagram-Legacy-1.5.6.4-Java.zip
+            build/distributions/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: java-regression-results
+          path: build/reports/tests
+          if-no-files-found: ignore
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '2024.3.7.1'
+            build: '243.28141.41'
+            archive: 'ideaIU-2024.3.7.1'
+          - version: '2025.1.7.2'
+            build: '251.29188.72'
+            archive: 'ideaIU-2025.1.7.2'
+          - version: '2025.2.6.6'
+            build: '252.28539.187'
+            archive: 'ideaIU-2025.2.6.6'
+          - version: '2025.3.6.4'
+            build: '253.33813.136'
+            archive: 'idea-2025.3.6.4'
+          - version: '2026.1.5.3'
+            build: '261.27258.209'
+            archive: 'idea-2026.1.5.3'
+          - version: '2026.2.7'
+            build: '262.13339.17'
+            archive: 'idea-2026.2.7'
+          - version: '2026.3.2'
+            build: '263.9005.84'
+            archive: 'idea-2026.3.2'
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sequence-1.5.6.4-release-candidate
+          path: candidate
+      - name: Download official IDE and verifier, verify archive hash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          EXPECTED_BUILD: ${{ matrix.build }}
+        run: |
+          set -euo pipefail
+          cd candidate
+          sha256sum --check SHA256SUMS
+          cd ..
+          curl --fail --location --retry 3 "https://download.jetbrains.com/idea/${ARCHIVE}.tar.gz" --output idea.tar.gz
+          curl --fail --location --retry 3 "https://download.jetbrains.com/idea/${ARCHIVE}.tar.gz.sha256" --output idea.sha256
+          echo "$(awk '{print $1}' idea.sha256)  idea.tar.gz" | sha256sum --check
+          mkdir ide
+          tar -xzf idea.tar.gz -C ide --strip-components=1
+          rm idea.tar.gz
+          grep -Fx "IU-${EXPECTED_BUILD}" ide/build.txt
+          curl --fail --location --retry 3 https://repo.maven.apache.org/maven2/org/jetbrains/intellij/plugins/verifier-cli/1.411/verifier-cli-1.411-all.jar --output verifier.jar
+          echo 'd6cc1c1f17761bb5efff187f98b63fb792c7ef2a2fb9202bb5dbea05ebc02bfa  verifier.jar' | sha256sum --check
+      - name: Verify exact release candidate
+        run: |
+          set -euo pipefail
+          mkdir reports
+          java -Xmx5g -jar verifier.jar -offline -verification-reports-dir reports check-plugin candidate/SequenceDiagram-Legacy-1.5.6.4-Java.zip ide | tee reports/verifier.log
+          python - <<'PY'
+          from pathlib import Path
+          root=Path("reports")
+          verdicts=list(root.rglob("verification-verdict.txt"))
+          assert len(verdicts)==1, f"Expected exactly one verification verdict, got {verdicts}"
+          verdict=verdicts[0].read_text().strip()
+          print(verdict)
+          assert verdict == "Compatible" or verdict.startswith("Compatible with "), verdict
+          for name in ("compatibility-problems.txt", "invalid-plugin.txt"):
+              for report in root.rglob(name):
+                  assert not report.read_text().strip(), f"{name}: {report.read_text()}"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verifier-${{ matrix.version }}
+          path: reports
+          if-no-files-found: ignore
+
+  verify-legacy-242:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dcfe8e6588f5193947d27932f9e40d58e11f7f7c
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: bash ./gradlew --no-daemon test buildPlugin
+      - name: Verify existing legacy release on latest 2024.2 patch
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://download.jetbrains.com/idea/ideaIC-2024.2.6.tar.gz -o idea.tar.gz
+          curl --fail --location --retry 3 https://download.jetbrains.com/idea/ideaIC-2024.2.6.tar.gz.sha256 -o idea.sha256
+          echo "$(awk '{print $1}' idea.sha256)  idea.tar.gz" | sha256sum --check
+          mkdir ide; tar -xzf idea.tar.gz -C ide --strip-components=1; rm idea.tar.gz
+          grep -Fx 'IC-242.26775.15' ide/build.txt
+          curl --fail --location --retry 3 https://repo.maven.apache.org/maven2/org/jetbrains/intellij/plugins/verifier-cli/1.411/verifier-cli-1.411-all.jar -o verifier.jar
+          echo 'd6cc1c1f17761bb5efff187f98b63fb792c7ef2a2fb9202bb5dbea05ebc02bfa  verifier.jar' | sha256sum --check
+          mkdir reports
+          java -Xmx5g -jar verifier.jar -offline -verification-reports-dir reports check-plugin build/distributions/SequenceDiagram-Legacy-1.5.6.3-IDEA2024.2.zip ide | tee reports/verifier.log
+          python - <<'PY'
+          from pathlib import Path
+          root=Path("reports")
+          verdicts=list(root.rglob("verification-verdict.txt"))
+          assert len(verdicts)==1
+          verdict=verdicts[0].read_text().strip()
+          assert verdict=="Compatible" or verdict.startswith("Compatible with "), verdict
+          for name in ("compatibility-problems.txt", "invalid-plugin.txt"):
+              for report in root.rglob(name):
+                  assert not report.read_text().strip(), report.read_text()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verifier-2024.2.6-legacy
+          path: reports
+          if-no-files-found: ignore
+

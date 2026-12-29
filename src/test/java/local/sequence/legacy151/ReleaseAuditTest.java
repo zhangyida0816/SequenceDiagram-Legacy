@@ -143,12 +143,4 @@ public class ReleaseAuditTest extends LightJavaCodeInsightFixtureTestCase {
         com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(getProject(),(Runnable)method::delete);
         panel.regenerate();assertEquals(text,panel.generatePuml());
     }
-    public void testKotlinUnusedLocal()throws Exception{
-        String code="package audit\nfun wrongLeaf(){}\nfun rightLeaf(){}\nfun entry(){ fun unused(){ wrongLeaf() }; rightLeaf() }";
-        log("Entry.kt",code);var file=(org.jetbrains.kotlin.psi.KtFile)myFixture.configureByText("Entry.kt",code);
-        var entry=(org.jetbrains.kotlin.psi.KtNamedFunction)file.getDeclarations().get(2);
-        var t=new KtSequenceGenerator(options()).generate(entry);
-        log("actual.puml",t.generatePuml());Display.prepare(t.generateSequence());
-        assertTrue(t.generatePuml().contains(" : rightLeaf"));assertFalse(t.generatePuml().contains(" : wrongLeaf"));
-    }
 }
