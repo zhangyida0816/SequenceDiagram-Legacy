@@ -449,11 +449,14 @@ final class ReceiverResolver {
         PsiClass target = fieldTarget(field);
         if (target == null) return UNKNOWN;
         if (!field.hasModifierProperty(PsiModifier.FINAL)) {
-            for (PsiReference use : com.intellij.psi.search.searches.ReferencesSearch.search(field)) {
+            // Query.iterator() is scheduled for removal in newer IDEA versions.
+            // Processor false short-circuits the search at the same first uncertain write.
+            boolean allStable = com.intellij.psi.search.searches.ReferencesSearch.search(field).forEach(use -> {
                 ProgressManager.checkCanceled();
-                if (use.getElement() instanceof PsiReferenceExpression ref && PsiUtil.isAccessedForWriting(ref)
-                        && !PsiTreeUtil.isAncestor(field.getContainingClass(), ref, false)) return UNCERTAIN;
-            }
+                return !(use.getElement() instanceof PsiReferenceExpression ref && PsiUtil.isAccessedForWriting(ref)
+                        && !PsiTreeUtil.isAncestor(field.getContainingClass(), ref, false));
+            });
+            if (!allStable) return UNCERTAIN;
         }
         return new Binding(target, field);
     }

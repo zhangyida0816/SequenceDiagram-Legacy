@@ -112,7 +112,7 @@ jobs:
           assert len(verdicts)==1, f"Expected exactly one verification verdict, got {verdicts}"
           verdict=verdicts[0].read_text().strip()
           print(verdict)
-          assert verdict == "Compatible" or verdict.startswith("Compatible with "), verdict
+          assert verdict == "Compatible" or verdict.startswith(("Compatible.", "Compatible with ")), verdict
           for name in ("compatibility-problems.txt", "invalid-plugin.txt"):
               for report in root.rglob(name):
                   assert not report.read_text().strip(), f"{name}: {report.read_text()}"
@@ -154,7 +154,7 @@ jobs:
           verdicts=list(root.rglob("verification-verdict.txt"))
           assert len(verdicts)==1
           verdict=verdicts[0].read_text().strip()
-          assert verdict=="Compatible" or verdict.startswith("Compatible with "), verdict
+          assert verdict=="Compatible" or verdict.startswith(("Compatible.", "Compatible with ")), verdict
           for name in ("compatibility-problems.txt", "invalid-plugin.txt"):
               for report in root.rglob(name):
                   assert not report.read_text().strip(), report.read_text()

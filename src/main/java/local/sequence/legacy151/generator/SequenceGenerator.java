@@ -583,16 +583,19 @@ public class SequenceGenerator extends JavaElementVisitor implements IGenerator 
             ProgressManager.checkCanceled();
             var variable = pending.removeFirst();
             if (!seen.add(variable)) continue;
-            for (var use : com.intellij.psi.search.searches.ReferencesSearch.search(variable,
-                    new com.intellij.psi.search.LocalSearchScope(block))) {
-                value = use.getElement();
-                while (value.getParent() instanceof PsiParenthesizedExpression
-                        || value.getParent() instanceof PsiTypeCastExpression) value = value.getParent();
-                if (value.getParent() instanceof PsiLocalVariable alias && alias.getInitializer() == value) pending.add(alias);
-                if (argumentToSource(value)) return true;
-                if (value.getParent() instanceof PsiReferenceExpression ref
-                        && ref.getParent() instanceof PsiMethodCallExpression) return true;
-            }
+            // Stop on the first invocation without relying on the deprecated Query iterator.
+            boolean allNotInvoked = com.intellij.psi.search.searches.ReferencesSearch.search(variable,
+                    new com.intellij.psi.search.LocalSearchScope(block)).forEach(use -> {
+                ProgressManager.checkCanceled();
+                PsiElement reference = use.getElement();
+                while (reference.getParent() instanceof PsiParenthesizedExpression
+                        || reference.getParent() instanceof PsiTypeCastExpression) reference = reference.getParent();
+                if (reference.getParent() instanceof PsiLocalVariable alias && alias.getInitializer() == reference) pending.add(alias);
+                if (argumentToSource(reference)) return false;
+                return !(reference.getParent() instanceof PsiReferenceExpression ref
+                        && ref.getParent() instanceof PsiMethodCallExpression);
+            });
+            if (!allNotInvoked) return true;
         }
         return false;
     }
